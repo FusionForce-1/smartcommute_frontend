@@ -4,10 +4,10 @@
 // Views call these; they never build URLs or call fetch() themselves.
 
 const OperatorApi = {
-  // ---- Account ----
+  // ---- Account Management ----
   profile: () => ApiClient.get('/operators/me'),
   updateProfile: ({ company_name, franchise_number, contact_number }) =>
-    ApiClient.patch('/operators/me', { company_name, franchise_number, contact_number }),
+  ApiClient.patch('/operators/me', { company_name, franchise_number, contact_number }),
   settings: () => ApiClient.get('/users/me/settings'),
   updateSettings: (changes) => ApiClient.patch('/users/me/settings', changes),
   startTwoFactor: () => ApiClient.post('/users/me/two-factor/start'),
@@ -40,6 +40,7 @@ const OperatorApi = {
   driverActivity: (id) => ApiClient.get(`/drivers/${id}/activity`),
   /** Commuters' ride reviews of this operator's drivers (+ per-driver summary). */
   driverReviews: (driverId) => ApiClient.get('/reviews/operator', driverId ? { driver_id: driverId } : undefined),
+  /** CRUD Operation to add a new vehicle to the operator's fleet. */
   addVehicle: ({ plate_number, route_id, driver_id }) =>
     ApiClient.post('/vehicles', { plate_number, route_id, driver_id: driver_id || null }),
   updateVehicle: (id, changes) => ApiClient.patch(`/vehicles/${id}`, changes),

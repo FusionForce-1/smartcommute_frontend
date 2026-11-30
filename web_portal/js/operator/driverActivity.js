@@ -1,12 +1,5 @@
 // js/operator/driverActivity.js
-//
-// Driver monitoring panel: tap a driver (Drivers roster row, or "Driver
-// activity" in a Fleet Map vehicle popup) to fetch GET /drivers/{id}/activity
-// and show their Driver Activity Log next to a map focused on their Current
-// Active Location. While open it re-fetches every REFRESH_MS so the marker
-// follows the vehicle; closing the modal stops that and removes the map.
-//
-// Usage: DriverActivity.open(driverId, { title: 'Juan Dela Cruz' })
+
 
 const DriverActivity = (() => {
   const esc = AdminUi.escapeHtml;
@@ -116,7 +109,7 @@ const DriverActivity = (() => {
           }),
         }).addTo(map);
       } else {
-        marker.setLatLng(latLng);
+        marker.setLatLng(latLng); 
       }
       marker.bindTooltip(loc.plate_number, { permanent: true, direction: 'top', offset: [0, -10] });
       if (focus) map.setView(latLng, FOCUS_ZOOM);

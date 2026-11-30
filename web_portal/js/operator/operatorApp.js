@@ -121,7 +121,7 @@ const OperatorApp = (() => {
           'Fleet, route and announcement tools unlock once an admin approves it.';
         notice.hidden = false;
       }
-    } catch (err) {
+    } catch (err) { 
       if (err.statusCode === 404) {
         notice.textContent = 'Your company profile is missing. Sign out and sign in again to complete it.';
         notice.hidden = false;
