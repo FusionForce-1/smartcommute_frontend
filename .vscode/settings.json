@@ -7,5 +7,6 @@
     },
     "C_Cpp.exclude": {
         "**/linux/**": true
-    }
+    },
+    "python-envs.defaultEnvManager": "ms-python.python:system"
 }

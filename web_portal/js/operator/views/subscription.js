@@ -9,12 +9,25 @@
 // ?paypal=return&token=<order id> -> POST /subscriptions/paypal/capture,
 // which takes the payment and adds a year. ?paypal=cancel means they backed out.
 // operatorApp.js reopens this popup on the way back from PayPal.
+// Proof of operation: trial/pay stay locked until a Franchise Number or CPC
+// (Certificate of Public Convenience) number is on file. For CPC, the operator
+// can scan the certificate's QR (camera or photo) to fill the number in
+// (js/operator/cpcScanner.js), then review it and press Submit.
 
 const OperatorSubscription = {
   open() {
     const esc = AdminUi.escapeHtml;
     let status = null;
+    let profile = null; 
     let busy = false;
+
+    // Same formats the backend accepts (app/models/operators_models.py).
+    const PROOF = {
+      franchise: { label: 'Franchise Number', field: 'franchise_number', example: '23-28051', pattern: /^(\d{2}-\d{5}|\d{4}-\d{7})$/ },
+      cpc: { label: 'CPC Number', field: 'cpc_number', example: '2015-12345', pattern: /^[A-Za-z0-9][A-Za-z0-9-]{4,29}$/ },
+    };
+    // Either ID counts as proof.
+    const hasProof = () => Boolean(profile?.franchise_number || profile?.cpc_number);
 
     const el = AdminModal.open({
       title: 'Subscription',
@@ -60,6 +73,7 @@ const OperatorSubscription = {
     }
 
     function render() {
+      stopScan();   // re-render replaces the form, so release the camera first
       const s = status;
       const meta = STATE[s.state] || { label: s.state, tone: '' };
       const price = `${peso(s.plan_price)} / year`;
@@ -95,7 +109,9 @@ const OperatorSubscription = {
         ? `${s.vehicle_count} · unlimited`
         : `${s.vehicle_count} of ${s.vehicle_limit}`;
 
-      const canPay = s.payment_provider === 'paypal' || s.payment_provider === 'mock';
+      // No proof on file -> lock trial/pay until they submit a Franchise or CPC number.
+      const proofOk = hasProof();
+      const canPay = proofOk && (s.payment_provider === 'paypal' || s.payment_provider === 'mock');
       const payLabel = s.state === 'active' || s.state === 'trial'
         ? `Add another year · ${peso(s.plan_price)}`
         : `Subscribe · ${peso(s.plan_price)} / year`;
@@ -108,8 +124,9 @@ const OperatorSubscription = {
         </div>
         ${coverage}
         ${row('Vehicles', esc(vehicles))}
+        ${proofOk ? proofRow() : proofForm()}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
-          ${s.trial_available ? `<button type="button" class="op-btn" id="sub-trial">Start ${months}-month free trial</button>` : ''}
+          ${s.trial_available ? `<button type="button" class="op-btn" id="sub-trial" ${proofOk ? '' : 'disabled'}>Start ${months}-month free trial</button>` : ''}
           <button type="button" class="op-btn" id="sub-pay" ${canPay ? '' : 'disabled'}>
             ${s.payment_provider === 'paypal' ? 'Pay with PayPal — ' : ''}${esc(payLabel)}
           </button>
@@ -119,22 +136,155 @@ const OperatorSubscription = {
             ? 'Paying now adds a full year after your current coverage ends — you never lose days.'
             : `Without a plan you can run up to ${esc(String(s.vehicle_limit ?? ''))} vehicles.`}
           ${s.payment_provider === 'paypal' ? ' You will be taken to PayPal to pay securely.' : ''}
-          ${canPay ? '' : ' Online payment is not set up yet.'}
+          ${!proofOk ? ' Submit your Franchise or CPC number above to subscribe.'
+            : canPay ? '' : ' Online payment is not set up yet.'}
         </p>`;
 
       el.querySelector('#sub-pay')?.addEventListener('click', pay);
       el.querySelector('#sub-trial')?.addEventListener('click', startTrial);
+      el.querySelector('#sub-proof-form')?.addEventListener('submit', submitProof);
+      el.querySelector('#sub-proof-type')?.addEventListener('change', (e) => {
+        el.querySelector('#sub-proof-value').placeholder = `e.g. ${PROOF[e.target.value].example}`;
+        // QR options only make sense for CPC.
+        el.querySelector('#sub-cpc-tools').hidden = e.target.value !== 'cpc';
+        stopScan();
+      });
+      el.querySelector('#sub-cpc-camera')?.addEventListener('click', scanWithCamera);
+      el.querySelector('#sub-cpc-photo')?.addEventListener('change', scanPhoto);
+      el.querySelector('#sub-cpc-cancel')?.addEventListener('click', stopScan);
+    }
+
+    // ---- CPC QR scan ----
+    let stopCamera = null;   // set while the camera is running
+
+    /** Put the scanned CPC number in the field (operator still presses Submit). */
+    function useQrText(text) {
+      const cpc = CpcScanner.extract(text);
+      if (!cpc) {
+        notice('QR read, but no CPC number was found in it. Please type the number instead.', 'amber');
+        return;
+      }
+      el.querySelector('#sub-proof-value').value = cpc;
+      notice(`CPC number ${cpc} filled in from the QR. Check it, then press Submit.`, 'green');
+    }
+    async function scanWithCamera() {
+      if (stopCamera) return;
+      const box = el.querySelector('#sub-cpc-scan');
+      box.hidden = false;
+      notice('Point the camera at the QR code on your CPC.', 'blue');
+      try {
+        stopCamera = await CpcScanner.startCamera(box.querySelector('video'), (text) => {
+          stopCamera = null;
+          box.hidden = true;
+          useQrText(text);
+        });
+      } catch (err) {
+        box.hidden = true;
+        stopCamera = null;
+        notice(err.message, 'red');
+      }
+    }
+
+    function stopScan() {
+      stopCamera?.();
+      stopCamera = null;
+      const box = el.querySelector('#sub-cpc-scan');
+      if (box) box.hidden = true;
+    }
+
+    async function scanPhoto(e) {
+      const file = e.target.files?.[0];
+      e.target.value = '';   // allow picking the same file again
+      if (!file) return;
+      stopScan();
+      notice('Reading QR from photo…', 'blue');
+      try {
+        const text = await CpcScanner.fromFile(file);
+        if (text) useQrText(text);
+        else notice('No QR code found in that photo. Try a closer, sharper picture.', 'amber');
+      } catch (err) {
+        notice(err.message || 'Could not read that photo.', 'red');
+      }
+    }
+
+    /** Proof already on file: show whichever ID(s) they have. */
+    function proofRow() {
+      return [
+        profile.franchise_number && row('Franchise Number', esc(profile.franchise_number)),
+        profile.cpc_number && row('CPC Number', esc(profile.cpc_number)),
+      ].filter(Boolean).join('');
+    }
+
+    /** No proof yet: pick Franchise or CPC, type the number, submit. */
+    function proofForm() {
+      return `
+        <form id="sub-proof-form" class="op-card" style="margin-top:16px;" novalidate>
+          <p class="modal-text" style="margin-top:0;">To subscribe, submit your <strong>Franchise Number</strong>
+            or <strong>Certificate of Public Convenience (CPC)</strong> number.</p>
+          <div class="form-field">
+            <label for="sub-proof-type">Document</label>
+            <select id="sub-proof-type">
+              <option value="franchise">${PROOF.franchise.label}</option>
+              <option value="cpc">${PROOF.cpc.label}</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="sub-proof-value">Number</label>
+            <input id="sub-proof-value" maxlength="30" placeholder="e.g. ${PROOF.franchise.example}" required />
+          </div>
+          <!-- CPC only: scan the certificate's QR to fill the number -->
+          <div id="sub-cpc-tools" hidden style="margin-bottom:12px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="op-btn" id="sub-cpc-camera">Scan CPC QR</button>
+              <label class="op-btn" style="cursor:pointer;">
+                Upload QR photo
+                <input type="file" id="sub-cpc-photo" accept="image/*" hidden />
+              </label>
+            </div>
+            <div id="sub-cpc-scan" hidden style="margin-top:12px;">
+              <video muted style="width:100%;max-width:360px;border-radius:8px;background:#000;"></video>
+              <div><button type="button" class="op-btn" id="sub-cpc-cancel" style="margin-top:8px;">Cancel scan</button></div>
+            </div>
+          </div>
+          <button type="submit" class="op-btn">Submit</button>
+        </form>`;
+    }
+
+    async function submitProof(e) {
+      e.preventDefault();
+      if (busy) return;
+      const kind = PROOF[el.querySelector('#sub-proof-type').value];
+      const value = el.querySelector('#sub-proof-value').value.trim();
+      // Check the format here first so the operator gets a quick, clear message.
+      if (!kind.pattern.test(value)) {
+        notice(`${kind.label} should look like ${kind.example}.`, 'red');
+        return;
+      }
+      busy = true;
+      try {
+        await OperatorApi.updateProfile({ [kind.field]: value });
+        profile = { ...profile, [kind.field]: value };
+        window.dispatchEvent(new CustomEvent('profile:updated', { detail: profile }));
+        notice(`${kind.label} submitted. You can now start your plan.`, 'green');
+        render();   // re-render unlocks the trial/pay buttons
+      } catch (err) {
+        notice(err.message, 'red');
+      } finally {
+        busy = false;
+      }
     }
 
     async function load() {
-      AdminUi.loadInto(cardEl, OperatorApi.subscription, (s) => {
+      // Plan + profile together: the profile tells us if proof is on file.
+      AdminUi.loadInto(cardEl, () => Promise.all([OperatorApi.subscription(), OperatorApi.profile()]), ([s, p]) => {
         status = s;
+        profile = p;
         render();
       });
     }
 
     async function startTrial() {
-      if (busy) return;
+      if (busy || !hasProof()) return;
       busy = true;
       try {
         status = await OperatorApi.startTrial();
@@ -148,7 +298,7 @@ const OperatorSubscription = {
     }
 
     async function pay() {
-      if (busy) return;
+      if (busy || !hasProof()) return;
       busy = true;
       const btn = el.querySelector('#sub-pay');
       btn.disabled = true;
@@ -195,6 +345,8 @@ const OperatorSubscription = {
       cardEl.innerHTML = '<p class="modal-text">Confirming your PayPal payment…</p>';
       try {
         status = await OperatorApi.capturePayPal(orderId);
+        // render() needs the profile too (proof check); it was not loaded on this path.
+        profile = await OperatorApi.profile().catch(() => null);
         notice(`Payment received — thank you! Your plan is active until ${AdminUi.formatDate(status.paid_until)}.`, 'green');
         render();
         return true;

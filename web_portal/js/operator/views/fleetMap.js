@@ -43,6 +43,8 @@ OperatorRouter.register('fleet', {
           <div id="panel-alerts"></div>
         </section>
         <section class="op-card">
+          <!-- SKILL TEST (Task 2 - remove passenger reviews) STEP 4: change the subtitle
+               to "Latest commuter reports on your routes." (drop "and ride reviews") -->
           <h3>Recent Feedback</h3>
           <p class="op-card__sub">Latest commuter reports and ride reviews on your routes.</p>
           <div id="panel-feedback"></div>
@@ -244,6 +246,19 @@ OperatorRouter.register('fleet', {
     // (/reviews/operator) merged into one list.
     const FEEDBACK_SHOWN = 5;
 
+    // SKILL TEST (Task 2) ─ STEP 2: THIS is where reviews enter the dashboard.
+    // Remove the OperatorApi.driverReviews() call and the `reviews` variable:
+    //
+    //   async function loadFeedback() {
+    //     const reports = await OperatorApi.myFeedback({ limit: FEEDBACK_SHOWN }).catch(() => null);
+    //     if (reports === null) throw new Error('Could not load feedback.');
+    //     return reports.map((f) => ({ kind: 'report', at: f.created_at, f }));
+    //   }
+    //
+    // Q: Why not delete the backend /reviews/operator endpoint? -> The task is about
+    //    what the dashboard SHOWS. Commuters still submit reviews (Flutter app),
+    //    and the data stays for later. Smallest safe change = remove it from the UI.
+    // Q: Also hides reviews on the Reports page? -> No, that's reports.js (separate).
     async function loadFeedback() {
       const [reports, reviews] = await Promise.all([
         OperatorApi.myFeedback({ limit: FEEDBACK_SHOWN }).catch(() => null),
@@ -271,6 +286,10 @@ OperatorRouter.register('fleet', {
             ${esc(f.message)}
           </div>`;
       }
+      // SKILL TEST (Task 2) ─ STEP 3: everything from here to the end of this
+      // function renders a RIDE REVIEW. Delete it once loadFeedback() stops returning
+      // kind 'review' items; then the `if (item.kind === 'report')` wrapper above
+      // can become the whole function body.
       const r = item.r;
       const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
       const about = [r.plate_number, r.driver_name].filter(Boolean).join(' · ') || 'Plate not given';

@@ -101,10 +101,11 @@ const AuthModule = (() => {
   }
 
   /** Saves company details for the signed-in operator (POST /operators). */
-  function createOperatorProfile({ company_name, franchise_number, contact_number }) {
+  function createOperatorProfile({ company_name, franchise_number, cpc_number, contact_number }) {
     // user_id is required by the schema but the server overwrites it with
     // the id from the token, so any placeholder works.
-    return ApiClient.post('/operators', { user_id: 'self', company_name, franchise_number, contact_number });
+    // Franchise or CPC: the backend needs at least one of the two.
+    return ApiClient.post('/operators', { user_id: 'self', company_name, franchise_number, cpc_number, contact_number });
   }
 
   return {

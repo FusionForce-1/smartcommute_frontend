@@ -1,7 +1,9 @@
 // js/views/register.js
 //
 // Operator registration. Collects Full Name, Email, Contact Number,
-// Company Name, Franchise Number, Password, plus the User Agreement /
+// Company Name, Franchise Number and/or CPC Number (at least one; the CPC
+// can be filled by scanning the certificate's QR, js/services/cpcScanner.js),
+// Password, plus the User Agreement /
 // Privacy Policy consent (js/legal.js). Google complete-profile overlay
 // matches OPERATOR_GOOGLE.png.
 
@@ -28,7 +30,9 @@ Router.register('register', {
                   ${Components.field({ id: 'register-email', label: 'Email Address', type: 'email', placeholder: 'Enter your email' })}
                   ${Components.field({ id: 'register-contact', label: 'Contact Number', type: 'tel', placeholder: 'Enter contact number' })}
                   ${Components.field({ id: 'register-company', label: 'Company Name', placeholder: 'Enter the company name' })}
-                  ${Components.field({ id: 'register-franchise', label: 'Franchise Number', placeholder: 'Enter franchise number' })}
+                  ${Components.field({ id: 'register-franchise', label: 'Franchise Number', placeholder: 'e.g. 23-28051' })}
+                  ${Components.field({ id: 'register-cpc', label: 'CPC Number (or use Franchise Number above)', placeholder: 'Type, or scan the QR on your CPC' })}
+                  ${CpcScanner.controls('register-cpc-scan')}
                   ${Components.field({ id: 'register-password', label: 'Password', type: 'password', placeholder: 'Enter your password', withToggle: true })}
                   ${Components.field({ id: 'register-repeat-password', label: 'Repeat Password', type: 'password', placeholder: 'Enter your repeat password', withToggle: true })}
                   ${Consent.checkbox('register-consent')}
@@ -58,6 +62,8 @@ Router.register('register', {
 
     const value = (id) => document.getElementById(id).value.trim();
     Consent.wire(document.getElementById('register-form'));
+    // CPC QR scan/upload fills the CPC Number field.
+    CpcScanner.wire('register-cpc-scan', { input: document.getElementById('register-cpc') });
 
     document.getElementById('register-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -70,6 +76,7 @@ Router.register('register', {
       const profile = {
         company_name: value('register-company'),
         franchise_number: value('register-franchise'),
+        cpc_number: value('register-cpc'),
         contact_number: value('register-contact'),
       };
 
@@ -124,8 +131,22 @@ function validateRegistration({ name, email, password, repeatPassword, profile }
   if (name.length < 2) return 'Full name must be at least 2 characters.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address.';
   if (profile.company_name.length < 2) return 'Company name must be at least 2 characters.';
+  const proofProblem = validateProof(profile);
+  if (proofProblem) return proofProblem;
   if (password.length < 6) return 'Password must be at least 6 characters.';
   if (password !== repeatPassword) return 'Passwords do not match.';
+  return '';
+}
+
+/** Proof of operation: Franchise and/or CPC number, at least one (same rules as the backend). */
+function validateProof({ franchise_number, cpc_number }) {
+  if (!franchise_number && !cpc_number) return 'Enter your Franchise Number or CPC Number (you can scan the CPC QR).';
+  if (franchise_number && !/^(\d{2}-\d{5}|\d{4}-\d{7})$/.test(franchise_number)) {
+    return 'Franchise number must look like 23-28051 or 2003-0900460.';
+  }
+  if (cpc_number && !/^[A-Za-z0-9][A-Za-z0-9-]{4,29}$/.test(cpc_number)) {
+    return 'CPC number must be 5-30 letters, digits or dashes, like 2015-12345.';
+  }
   return '';
 }
 
@@ -152,7 +173,9 @@ const OperatorProfilePopup = {
 
       <form id="profile-form" novalidate style="text-align:left;">
         ${Components.field({ id: 'profile-company', label: 'Company Name', placeholder: 'Enter your company name' })}
-        ${Components.field({ id: 'profile-franchise', label: 'Franchise Number', placeholder: 'Enter your franchise number' })}
+        ${Components.field({ id: 'profile-franchise', label: 'Franchise Number', placeholder: 'e.g. 23-28051' })}
+        ${Components.field({ id: 'profile-cpc', label: 'CPC Number (or use Franchise Number above)', placeholder: 'Type, or scan the QR on your CPC' })}
+        ${CpcScanner.controls('profile-cpc-scan')}
         ${Components.field({ id: 'profile-contact', label: 'Contact Number', type: 'tel', placeholder: 'Enter your contact number' })}
         ${Consent.checkbox('profile-consent')}
         ${Components.errorBanner({ id: 'profile-error', message: 'Please complete all fields.' })}
@@ -178,19 +201,27 @@ const OperatorProfilePopup = {
         document.getElementById('profile-close').addEventListener('click', cancel);
         document.getElementById('profile-change').addEventListener('click', cancel);
         Consent.wire(document.getElementById('profile-form'));
+        CpcScanner.wire('profile-cpc-scan', { input: document.getElementById('profile-cpc') });
         document.getElementById('profile-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const profile = {
             company_name: document.getElementById('profile-company').value.trim(),
             franchise_number: document.getElementById('profile-franchise').value.trim(),
+            cpc_number: document.getElementById('profile-cpc').value.trim(),
             contact_number: document.getElementById('profile-contact').value.trim(),
           };
-          if (!profile.company_name || !profile.franchise_number || !profile.contact_number) {
+          if (!profile.company_name || !profile.contact_number) {
             showProfileError('Please complete all fields.');
             return;
           }
           if (profile.company_name.length < 2) {
             showProfileError('Company name must be at least 2 characters.');
+            return;
+          }
+          // Franchise OR CPC is enough.
+          const proofProblem = validateProof(profile);
+          if (proofProblem) {
+            showProfileError(proofProblem);
             return;
           }
           if (!document.getElementById('profile-consent').checked) {

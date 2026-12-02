@@ -3,6 +3,10 @@
 // Reports: revenue, fleet performance (GET /reports/fleet), a per-route
 // summary, and Driver Reviews — what commuters said about the drivers of
 // this operator's jeeps (GET /reviews/operator; commuters stay anonymous).
+//
+// SKILL TEST (Task 2) ─ STEP 5 (ONLY if the examiner means the Reports page too):
+// remove every piece marked "SKILL TEST (Task 2)" in this file and update this
+// header comment. If they only mean the Fleet Map dashboard, leave this file alone.
 
 OperatorRouter.register('reports', {
   title: 'Reports',
@@ -23,6 +27,7 @@ OperatorRouter.register('reports', {
         </div>
         <div id="rep-routes"></div>
       </section>
+      <!-- SKILL TEST (Task 2) STEP 5a: this whole <section> (Driver Reviews) is the markup to delete -->
       <section class="op-card op-card--flush" style="margin-top:var(--space-sm);">
         <div class="op-card__head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
           <div>
@@ -39,6 +44,8 @@ OperatorRouter.register('reports', {
 
     const statsEl = el.querySelector('#rep-stats');
     const routesEl = el.querySelector('#rep-routes');
+    // SKILL TEST (Task 2) STEP 5b: these 3 lookups (reviewSummaryEl, reviewsEl, driverSelect)
+    // point at the Driver Reviews section; delete them with it.
     const reviewSummaryEl = el.querySelector('#rep-review-summary');
     const reviewsEl = el.querySelector('#rep-reviews');
     const driverSelect = el.querySelector('#rep-review-driver');
@@ -98,6 +105,10 @@ OperatorRouter.register('reports', {
     }
 
     // ---------- Driver reviews ----------
+    // SKILL TEST (Task 2) STEP 5c: from here down to driverSelect.addEventListener(...)
+    // is all review logic (TAGS, tagChip, stars, renderReviewSummary, renderReviews,
+    // loadReviews). Delete the block AND the `loadReviews();` call at the bottom,
+    // otherwise you get "loadReviews is not defined" / null element errors.
 
     const TAGS = {
       safe_driving: ['Safe driving', true], friendly: ['Friendly', true], clean: ['Clean PUV', true],
@@ -180,6 +191,7 @@ OperatorRouter.register('reports', {
     RevenueReport.mount(el.querySelector('#rep-revenue'));
     loadStats();
     loadRoutes();
+    // SKILL TEST (Task 2) STEP 5d: remove this call if you removed the review section.
     loadReviews();
   },
 });

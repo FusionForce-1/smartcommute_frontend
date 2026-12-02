@@ -39,6 +39,17 @@ OperatorRouter.register('announcements', {
               <label for="af-route">Affected Route</label>
               <select id="af-route"><option value="">All routes</option></select>
             </div>
+            <!-- SKILL TEST (Task 3 - scheduled announcements) STEP 7: add the schedule input here
+                 <div class="op-field op-field--full">
+                   <label for="af-schedule">Schedule for (optional)</label>
+                   <input id="af-schedule" type="datetime-local" />
+                   (leave empty = publish now)
+                 </div>
+                 Tip: set its min to "now" so past times can't be picked:
+                   scheduleInput.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                                         .toISOString().slice(0, 16);
+                 Q: Why datetime-local? -> Built-in browser date+time picker, no library needed.
+                    Its value has NO timezone ("2026-12-01T08:00"), so convert before sending. -->
           </div>
           <div class="op-form__error" id="af-error" hidden></div>
           <button type="submit" class="op-btn" id="af-submit" style="width:100%;margin-top:16px;" disabled>Publish Alert</button>
@@ -65,6 +76,10 @@ OperatorRouter.register('announcements', {
     const submitBtn = form.querySelector('#af-submit');
     const listEl = el.querySelector('#alert-list');
     const countEl = el.querySelector('#alert-count');
+    // SKILL TEST (Task 3) STEP 7b: grab the new input
+    //   const scheduleInput = form.querySelector('#af-schedule');
+    // and in the form 'input' listener below, switch the button label:
+    //   submitBtn.textContent = scheduleInput.value ? 'Schedule Alert' : 'Publish Alert';
 
     // ---------- Form ----------
 
@@ -107,7 +122,17 @@ OperatorRouter.register('announcements', {
           message: messageInput.value.trim(),
           severity,
           route_id: routeSelect.value,
+          // SKILL TEST (Task 3) STEP 7c: send the time as UTC ISO string
+          //   scheduled_at: scheduleInput.value ? new Date(scheduleInput.value).toISOString() : null,
+          // Q: Why toISOString()? -> new Date("2026-12-01T08:00") is read as the
+          //    operator's LOCAL time (PH = UTC+8); toISOString() converts it to UTC
+          //    ("2026-12-01T00:00:00.000Z"). Backend stores/compares UTC = no timezone bugs.
         });
+        // SKILL TEST (Task 3) STEP 7d: different toast when scheduled, e.g.
+        //   alert.is_published === false
+        //     ? `"${alert.title}" is scheduled for ${AdminUi.formatDate(alert.scheduled_at)}.`
+        //     : `"${alert.title}" was published.`
+        // Also reset the button text in `finally` using the same scheduleInput check.
         form.reset();
         severity = 'info';
         renderSeverity();
@@ -127,11 +152,19 @@ OperatorRouter.register('announcements', {
 
     // ---------- List ----------
 
+    // SKILL TEST (Task 3) STEP 9b: optionally put scheduled alerts first (soonest first),
+    // e.g. sort by (a.is_published === false ? 0 : 1) before the existing rules.
     function sortAlerts() {
       const newest = (a, b) => (OperatorUi.parseDate(b.created_at) || 0) - (OperatorUi.parseDate(a.created_at) || 0);
       alerts.sort((a, b) => (a.is_resolved - b.is_resolved) || newest(a, b));
     }
 
+    // SKILL TEST (Task 3) STEP 9: show scheduled alerts differently
+    //   const scheduled = a.is_published === false;
+    //   - in the chips:  ${scheduled ? OperatorUi.chip(`Scheduled · ${AdminUi.formatDate(a.scheduled_at)}`, 'blue') : ''}
+    //   - in the foot:   show the "Mark as resolved" button only when !scheduled
+    //     (you can't resolve something commuters haven't seen yet)
+    //   - the existing trash button already works as "Cancel scheduled alert" (DELETE /alerts/{id})
     function alertCard(a) {
       const sev = OperatorUi.SEVERITY[a.severity] || OperatorUi.SEVERITY.info;
       const isBusy = busy.has(a.id);
@@ -162,6 +195,12 @@ OperatorRouter.register('announcements', {
 
     function renderList() {
       sortAlerts();
+      // SKILL TEST (Task 3) STEP 9c: don't count scheduled ones as "active":
+      //   const active = alerts.filter((a) => !a.is_resolved && a.is_published !== false).length;
+      //   const pending = alerts.filter((a) => a.is_published === false).length;
+      //   countEl.textContent = `${active} active · ${pending} scheduled`;
+      // Note: the list doesn't auto-refresh when a scheduled alert goes live —
+      // reload the page, or call load() on a setInterval if they ask.
       const active = alerts.filter((a) => !a.is_resolved).length;
       countEl.textContent = `${active} active ${active === 1 ? 'alert' : 'alerts'}`;
       listEl.innerHTML = alerts.length

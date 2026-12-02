@@ -1,5 +1,6 @@
 // js/operator/driverActivity.js
-
+//flutter run -d chrome --web-port 5000
+//python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 const DriverActivity = (() => {
   const esc = AdminUi.escapeHtml;

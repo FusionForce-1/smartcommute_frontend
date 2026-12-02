@@ -6,8 +6,9 @@
 const OperatorApi = {
   // ---- Account Management ----
   profile: () => ApiClient.get('/operators/me'),
-  updateProfile: ({ company_name, franchise_number, contact_number }) =>
-  ApiClient.patch('/operators/me', { company_name, franchise_number, contact_number }),
+  // cpc_number = Certificate of Public Convenience no. (undefined fields are left out of the JSON).
+  updateProfile: ({ company_name, franchise_number, cpc_number, contact_number }) =>
+  ApiClient.patch('/operators/me', { company_name, franchise_number, cpc_number, contact_number }),
   settings: () => ApiClient.get('/users/me/settings'),
   updateSettings: (changes) => ApiClient.patch('/users/me/settings', changes),
   startTwoFactor: () => ApiClient.post('/users/me/two-factor/start'),
@@ -38,6 +39,8 @@ const OperatorApi = {
   deleteDriver: (id) => ApiClient.delete(`/drivers/${id}`),
   /** Driver monitoring: { name, on_shift, duty_status, current_location, events[] }. */
   driverActivity: (id) => ApiClient.get(`/drivers/${id}/activity`),
+  // SKILL TEST (Task 2) STEP 6: used only by fleetMap.js (dashboard) and reports.js.
+  // Delete it only if BOTH stop calling it (search the project for "driverReviews").
   /** Commuters' ride reviews of this operator's drivers (+ per-driver summary). */
   driverReviews: (driverId) => ApiClient.get('/reviews/operator', driverId ? { driver_id: driverId } : undefined),
   /** CRUD Operation to add a new vehicle to the operator's fleet. */
@@ -80,6 +83,10 @@ const OperatorApi = {
 
   // ---- Announcements (transit alerts) ----
   myAlerts: () => ApiClient.get('/alerts/mine'),
+  // SKILL TEST (Task 3) ─ STEP 8: pass the schedule time to the backend
+  //   publishAlert: ({ title, message, severity, route_id, scheduled_at }) =>
+  //     ApiClient.post('/alerts', { title, message, severity,
+  //       route_id: route_id || null, scheduled_at: scheduled_at || null }),
   publishAlert: ({ title, message, severity, route_id }) =>
     ApiClient.post('/alerts', { title, message, severity, route_id: route_id || null }),
   setAlertResolved: (id, resolved) => ApiClient.patch(`/alerts/${id}/resolved`, { is_resolved: resolved }),

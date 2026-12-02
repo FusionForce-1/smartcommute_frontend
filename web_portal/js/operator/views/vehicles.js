@@ -138,9 +138,7 @@ OperatorRouter.register('vehicles', {
         if (!Array.isArray(fleet)) statsEl.innerHTML = '';
       });
     }
-
     // ---------- Forms ----------
-
     const options = (items, selected) => items
       .map(([value, label]) => `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`)
       .join('');
@@ -148,12 +146,13 @@ OperatorRouter.register('vehicles', {
     function routeOptions(selected) {
       return options(routes.map((r) => [r.id, `${r.code} – ${r.name}${r.is_active ? '' : ' (inactive)'}`]), selected);
     }
-
-    function driverOptions(selected) {
+    // Mag build sa Driver na Dropdown with Unassigned option
+    function driverOptions(selected, vehicleId = null) {
+      const taken = new Set(fleet.filter((v) => v.driver_id && v.vehicle_id !== vehicleId).map((v) => v.driver_id));
+      const free = drivers.filter((d) => !taken.has(d.id) || d.id === selected);
       return `<option value="">Unassigned</option>${options(
-        drivers.map((d) => [d.id, `${OperatorUi.driverName(d)} (${d.driver_code})`]), selected)}`;
+        free.map((d) => [d.id, `${OperatorUi.driverName(d)} (${d.driver_code})`]), selected)}`;
     }
-
     function openAdd() {
       if (!routes.length) {
         AdminModal.open({
@@ -212,7 +211,7 @@ OperatorRouter.register('vehicles', {
         body: `
           <form novalidate>
             <div class="form-field">
-              <label for="ve-route">Route</label>
+              <label for="ve-route">Route</label> 
               <select id="ve-route">${routeOptions(v.route_id)}</select>
             </div>
             <div class="form-field">
