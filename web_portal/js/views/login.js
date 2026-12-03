@@ -15,7 +15,7 @@ Router.register('login', {
 
                 ${params.registered ? `
                   <div class="error-banner error-banner--success">
-                    ${iconMarkup('circle-check')}<span>Registration complete. An admin will review your operator account — you can log in now.</span>
+                    ${iconMarkup('circle-check')}<span>Email verified. An admin will review your operator account and email you when it is approved — you can log in now.</span>
                   </div>` : ''}
                 ${Components.errorBanner({ id: 'login-error', message: 'Invalid email or password.' })}
 
@@ -85,6 +85,15 @@ Router.register('login', {
         }
         await PortalRedirect.afterLogin(result.role);
       } catch (err) {
+        if (err.data?.email_verification_required) {
+          AuthPopup.openVerifyEmail({
+            email: err.data.email || email,
+            sentTo: err.data.masked_email || email,
+            notice: 'Your email is not verified yet. Enter the code we sent, or tap Resend code.',
+            onVerified: () => showLoginError('Email verified. Log in again to continue.'),
+          });
+          return;
+        }
         showLoginError(err.message);
       }
     });

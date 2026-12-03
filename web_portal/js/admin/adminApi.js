@@ -13,6 +13,8 @@ const AdminApi = {
   listOperators: (status) => ApiClient.get('/operators', { status }),
   // Approve operator request
   approveOperator: (profileId) => ApiClient.post(`/operators/${profileId}/verify`),
+  // Franchise proof file
+  franchiseProof: (profileId) => ApiClient.blob(`/operators/${profileId}/franchise-proof`),
   // Decline operator request
   declineOperator: (profileId) => ApiClient.post(`/operators/${profileId}/decline`),
 

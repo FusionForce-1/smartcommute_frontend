@@ -25,12 +25,6 @@ class DriverService {
   Future<void> reportCrowd(int percent) =>
       _dio.put('/drivers/me/shift/crowd', data: {'percent': percent});
 
-  /// Change passengers
-  Future<int> changePassengers(int change) async {
-    final response = await _dio.post('/drivers/me/shift/passengers', data: {'change': change});
-    return (response.data['passengers'] as num).toInt();
-  }
-
   /// Set route status
   Future<void> setRouteStatus(RouteStatus status) =>
       _dio.put('/drivers/me/shift/status', data: {'status': status.apiValue});

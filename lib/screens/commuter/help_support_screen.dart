@@ -64,7 +64,7 @@ class HelpSupportScreen extends StatelessWidget {
     (
       'Who starts and ends my shift?',
       'Your operator does, from their portal. The Map tab shows "On Shift" with the time, '
-          'distance and passenger counter as soon as it starts, and "Not on shift" once it ends.',
+          'and distance as soon as it starts, and "Not on shift" once it ends.',
     ),
     (
       'What does Route Status do?',
@@ -73,8 +73,7 @@ class HelpSupportScreen extends StatelessWidget {
     ),
     (
       'How do I report how full the PUV is?',
-      'Slide the Crowd Activity Estimate from Empty to Full and let go — it is saved then. '
-          'Tap "+1 Passenger" each time someone boards.',
+      'Slide the Crowd Activity Estimate from Empty to Full and let go — it is saved then.',
     ),
     (
       'Where does my GPS come from?',

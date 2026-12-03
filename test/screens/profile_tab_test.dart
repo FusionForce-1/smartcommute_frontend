@@ -112,7 +112,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Edit name'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Juan D. Cruz');
+    await tester.enterText(find.byKey(const Key('editFirstName')), 'Juan D.');
+    await tester.enterText(find.byKey(const Key('editLastName')), 'Cruz');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 

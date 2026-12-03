@@ -542,3 +542,11 @@
 .legal-doc__body li + li {
   margin-top: 4px;
 }
+
+/* Field hint text */
+.field-group__hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary, #6b7280);
+}

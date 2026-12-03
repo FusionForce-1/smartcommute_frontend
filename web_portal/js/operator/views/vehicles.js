@@ -155,9 +155,13 @@ OperatorRouter.register('vehicles', {
     }
 
     // Driver options
-    function driverOptions(selected) {
+    function driverOptions(selected, vehicleId = null) {
+      const drives = (driverId) => (fleet || []).find((v) => v.driver_id === driverId && v.vehicle_id !== vehicleId);
       return `<option value="">Unassigned</option>${options(
-        drivers.map((d) => [d.id, `${OperatorUi.driverName(d)} (${d.driver_code})`]), selected)}`;
+        drivers.map((d) => {
+          const other = drives(d.id);
+          return [d.id, `${OperatorUi.driverName(d)} (${d.driver_code})${other ? ` — drives ${other.plate_number}` : ''}`];
+        }), selected)}`;
     }
 
     // Open add
@@ -225,7 +229,8 @@ OperatorRouter.register('vehicles', {
             </div>
             <div class="form-field">
               <label for="ve-driver">Driver</label>
-              <select id="ve-driver">${driverOptions(v.driver_id || '')}</select>
+              <select id="ve-driver">${driverOptions(v.driver_id || '', v.vehicle_id)}</select>
+              <small class="op-card__sub">One driver per jeep. To switch drivers, set Unassigned and save first.</small>
             </div>
             <div class="form-field">
               <label for="ve-status">Status</label>

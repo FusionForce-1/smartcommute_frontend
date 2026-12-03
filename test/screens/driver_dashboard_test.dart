@@ -109,17 +109,15 @@ void main() {
     expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
   });
 
-  testWidgets('on shift: passengers and crowd are live', (tester) async {
+  testWidgets('on shift: crowd is live and there is no passenger counter', (tester) async {
     await pumpDashboard(tester, {
       'GET /drivers/me': dashboardJson(shift: shiftJson()),
-      'POST /drivers/me/shift/passengers': {'passengers': 1},
     });
 
     await reveal(tester, find.byKey(const Key('onShift')));
     expect(find.text('On Shift'), findsOneWidget);
-
-    await tapAndWait(tester, find.text('1 Passenger'));
-    expect(find.text('Passengers: 1'), findsOneWidget);
+    expect(find.text('1 Passenger'), findsNothing);
+    expect(find.textContaining('Passengers:'), findsNothing);
     await reveal(tester, find.text('Crowd Activity Estimate'));
     expect(find.text('0% Full'), findsOneWidget);
     expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNotNull);
@@ -364,6 +362,30 @@ void main() {
         if (r.path == '/driver-reports') (r.data as Map)['client_request_id']
     };
     expect(ids, hasLength(1), reason: 'a retry is the same report');
+  });
+
+  testWidgets('Reports: Call operator is disabled without a number', (tester) async {
+    await pumpDashboard(tester, {'GET /drivers/me': dashboardJson()});
+    await openTab(tester, 'Reports');
+
+    final button = find.byKey(const Key('callOperator'));
+    expect(button, findsOneWidget);
+    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    expect(find.text('Your operator has no phone number'), findsOneWidget);
+  });
+
+  testWidgets('Reports: Call operator shows the number and the emergency sheet offers it too', (tester) async {
+    await pumpDashboard(tester, {'GET /drivers/me': dashboardJson(operatorPhone: '09171234567')});
+    await openTab(tester, 'Reports');
+
+    expect(tester.widget<OutlinedButton>(find.byKey(const Key('callOperator'))).onPressed, isNotNull);
+    expect(find.text('Calls Cebu Transit Co at 09171234567'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('reportToOperator')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('reportCategory_emergency')));
+    await tester.pump();
+    expect(find.byKey(const Key('callOperator')), findsNWidgets(2));
   });
 
   // ── Profile tab ────────────────────────────────────────────

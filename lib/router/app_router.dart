@@ -12,7 +12,7 @@ import '../screens/auth/set_new_password_screen.dart';
 import '../screens/auth/verify_otp_screen.dart';
 import '../screens/commuter/commuter_dashboard.dart';
 import '../screens/driver/driver_dashboard.dart';
-import '../services/api_service.dart' show TwoFactorRequired;
+import '../services/api_service.dart' show EmailVerificationRequired, TwoFactorRequired;
 import '../services/google_auth_services.dart';
 
 const String _operatorUseWebPortal =
@@ -209,6 +209,19 @@ class LoginScreenHost extends StatelessWidget {
             MaterialPageRoute(builder: (_) => TwoFactorLoginHost(challenge: challenge)),
           );
           return;
+        } on EmailVerificationRequired catch (pending) {
+          if (!context.mounted) return;
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => EmailVerifyHost(
+                email: pending.email,
+                shownEmail: pending.maskedEmail,
+                password: password,
+                notice: 'Your email is not verified yet. Enter the code we sent, or tap Resend code.',
+              ),
+            ),
+          );
+          return;
         }
         if (!context.mounted) return;
         _openDashboardForRole(context, auth.role);
@@ -243,13 +256,68 @@ class RegisterScreenHost extends StatelessWidget {
     return RegisterScreen(
       onBack: () => Navigator.of(context).pop(),
       onConsentChanged: (agreed) => auth.googleSignUpTermsAccepted = agreed,
-      onRegister: (fullName, email, password) async {
-        await auth.registerCommuter(
-          fullName: fullName,
+      onRegister: (firstName, lastName, email, password) async {
+        final result = await auth.registerCommuter(
+          firstName: firstName,
+          lastName: lastName,
           email: email,
           password: password,
         );
-        await auth.login(email, password);
+        if (!context.mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => EmailVerifyHost(
+              email: email.trim(),
+              shownEmail: email.trim(),
+              password: password,
+              notice: result.emailSent ? null : result.message,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Email verify host widget
+class EmailVerifyHost extends StatelessWidget {
+  /// Create email verify host
+  const EmailVerifyHost({
+    super.key,
+    required this.email,
+    required this.shownEmail,
+    required this.password,
+    this.notice,
+  });
+
+  final String email;
+  final String shownEmail;
+  final String password;
+  final String? notice;
+
+  /// Build the widget
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.read<AuthProvider>();
+    return VerifyOtpScreen(
+      title: 'VERIFY\nEMAIL',
+      heading: 'Verify your email',
+      buttonLabel: 'Verify Email',
+      email: shownEmail,
+      notice: notice,
+      onBack: () => Navigator.of(context).pop(),
+      onResend: () => auth.resendVerifyEmail(email),
+      onVerifyOtp: (otp) async {
+        await auth.verifyEmail(email, otp);
+        try {
+          await auth.login(email, password);
+        } on TwoFactorRequired catch (challenge) {
+          if (!context.mounted) return;
+          await Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => TwoFactorLoginHost(challenge: challenge)),
+          );
+          return;
+        }
         if (!context.mounted) return;
         _openDashboardForRole(context, auth.role);
       },

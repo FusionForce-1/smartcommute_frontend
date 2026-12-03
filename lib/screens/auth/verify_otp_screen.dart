@@ -1,4 +1,6 @@
 // Verify OTP screen
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../config/theme_config.dart';
@@ -19,11 +21,23 @@ class VerifyOtpScreen extends StatefulWidget {
     this.onVerifyOtp,
     this.onBack,
     this.title = 'FORGOT\nPASSWORD',
+    this.heading = 'Enter OTP',
+    this.buttonLabel = 'Verify OTP',
+    this.notice,
+    this.onResend,
   });
 
   final String email;
 
   final String title;
+
+  final String heading;
+
+  final String buttonLabel;
+
+  final String? notice;
+
+  final Future<String> Function()? onResend;
 
   final Future<void> Function(String otp)? onVerifyOtp;
   final VoidCallback? onBack;
@@ -38,11 +52,35 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _otp = TextEditingController();
   bool _isLoading = false;
+  bool _resendWaiting = false;
   String? _errorMessage;
+  late String? _notice = widget.notice;
+  Timer? _resendTimer;
+
+  /// Handle resend
+  Future<void> _handleResend() async {
+    final resend = widget.onResend;
+    if (resend == null || _resendWaiting) return;
+    setState(() {
+      _resendWaiting = true;
+      _errorMessage = null;
+    });
+    try {
+      final message = await resend();
+      if (mounted) setState(() => _notice = message);
+    } catch (e) {
+      if (mounted) setState(() => _errorMessage = apiErrorMessage(e));
+    }
+    _resendTimer?.cancel();
+    _resendTimer = Timer(const Duration(seconds: 60), () {
+      if (mounted) setState(() => _resendWaiting = false);
+    });
+  }
 
   /// Clean up resources
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _otp.dispose();
     super.dispose();
   }
@@ -102,10 +140,10 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      const Text(
-                        'Enter OTP',
+                      Text(
+                        widget.heading,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
@@ -131,6 +169,15 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           ],
                         ),
                       ),
+                      if (_notice != null && _notice!.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          _notice!,
+                          key: const Key('otpNotice'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       if (_errorMessage != null) ...[
                         ErrorBanner(message: _errorMessage!),
@@ -153,8 +200,16 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                       const SizedBox(height: AppSpacing.xs),
                       ElevatedButton(
                         onPressed: _handleVerify,
-                        child: const Text('Verify OTP'),
+                        child: Text(widget.buttonLabel),
                       ),
+                      if (widget.onResend != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        TextButton(
+                          key: const Key('resendCode'),
+                          onPressed: _resendWaiting ? null : _handleResend,
+                          child: Text(_resendWaiting ? 'Code sent. You can resend in a minute.' : 'Resend code'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -15,7 +15,7 @@ Future<List<String>> pumpRegister(WidgetTester tester, {List<bool>? consent}) as
   await tester.pumpWidget(MaterialApp(
     theme: AppTheme.lightTheme,
     home: RegisterScreen(
-      onRegister: (name, email, password) async => registered.add(email),
+      onRegister: (firstName, lastName, email, password) async => registered.add('$firstName|$lastName|$email'),
       onConsentChanged: consent?.add,
     ),
   ));
@@ -24,10 +24,11 @@ Future<List<String>> pumpRegister(WidgetTester tester, {List<bool>? consent}) as
 
 Future<void> fillForm(WidgetTester tester) async {
   final fields = find.byType(EditableText);
-  await tester.enterText(fields.at(0), 'Juan Dela Cruz');
-  await tester.enterText(fields.at(1), 'juan@example.com');
-  await tester.enterText(fields.at(2), 'secret123');
+  await tester.enterText(fields.at(0), 'Juan');
+  await tester.enterText(fields.at(1), 'Dela Cruz');
+  await tester.enterText(fields.at(2), 'juan@example.com');
   await tester.enterText(fields.at(3), 'secret123');
+  await tester.enterText(fields.at(4), 'secret123');
 }
 
 Finder get registerButton => find.widgetWithText(ElevatedButton, 'Register');
@@ -48,7 +49,18 @@ void main() {
 
     await tester.tap(registerButton);
     await tester.pumpAndSettle();
-    expect(registered, ['juan@example.com']);
+    expect(registered, ['Juan|Dela Cruz|juan@example.com']);
+  });
+
+  testWidgets('first and last name are both required', (tester) async {
+    final registered = await pumpRegister(tester);
+    await tester.tap(find.byKey(const Key('consentCheckbox')));
+    await tester.pump();
+    await tester.tap(registerButton);
+    await tester.pumpAndSettle();
+    expect(registered, isEmpty);
+    expect(find.text('Enter your first name'), findsOneWidget);
+    expect(find.text('Enter your last name'), findsOneWidget);
   });
 
   for (final doc in ['User Agreement', 'Privacy Policy']) {

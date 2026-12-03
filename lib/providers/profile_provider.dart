@@ -88,9 +88,9 @@ class ProfileProvider extends ChangeNotifier {
   }
 
   /// Profile rename
-  Future<String?> rename(String name) async {
+  Future<String?> rename(String firstName, String lastName) async {
     try {
-      _profile = await _service.updateName(name.trim());
+      _profile = await _service.updateName(firstName.trim(), lastName.trim());
       _notify();
       return null;
     } catch (e) {

@@ -12,6 +12,14 @@ import '../../widgets/error_banner.dart';
 import '../../services/api_error.dart';
 import '../../utils/password_rule.dart';
 
+/// Name part problem
+String? namePartProblem(String? value, String what) {
+  final v = value?.trim() ?? '';
+  if (v.isEmpty) return 'Enter your $what';
+  if (v.length > 50) return 'Your $what must be at most 50 characters';
+  return null;
+}
+
 /// Register screen
 class RegisterScreen extends StatefulWidget {
   /// Create register
@@ -23,7 +31,8 @@ class RegisterScreen extends StatefulWidget {
   });
 
   final Future<void> Function(
-    String fullName,
+    String firstName,
+    String lastName,
     String email,
     String password,
   )? onRegister;
@@ -40,7 +49,8 @@ class RegisterScreen extends StatefulWidget {
 /// Register state
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _fullName = TextEditingController();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _repeatPassword = TextEditingController();
@@ -54,7 +64,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     widget.onConsentChanged?.call(false);
-    _fullName.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
     _email.dispose();
     _password.dispose();
     _repeatPassword.dispose();
@@ -80,7 +91,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       await widget.onRegister?.call(
-        _fullName.text.trim(),
+        _firstName.text.trim(),
+        _lastName.text.trim(),
         _email.text.trim(),
         _password.text,
       );
@@ -132,12 +144,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: AppSpacing.sm),
                       ],
                       AuthTextField(
-                        label: 'Full Name',
-                        hint: 'Full Name',
-                        controller: _fullName,
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Enter your full name'
-                            : null,
+                        label: 'First Name',
+                        hint: 'First Name',
+                        controller: _firstName,
+                        validator: (v) => namePartProblem(v, 'first name'),
+                      ),
+                      AuthTextField(
+                        label: 'Last Name',
+                        hint: 'Last Name',
+                        controller: _lastName,
+                        validator: (v) => namePartProblem(v, 'last name'),
                       ),
                       AuthTextField(
                         label: 'Email Address',

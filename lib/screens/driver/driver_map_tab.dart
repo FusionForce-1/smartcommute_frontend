@@ -221,7 +221,6 @@ class _DriverMapTabState extends State<DriverMapTab> with TickerProviderStateMix
             jeepGps: driver.jeepGps,
             gpsError: driver.gpsError,
             onRetryGps: driver.retryPhoneGps,
-            onPassengerChange: (change) => _report(() => driver.changePassengers(change)),
           ),
           gap,
           RouteStatusCard(

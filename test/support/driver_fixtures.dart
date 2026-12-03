@@ -17,7 +17,6 @@ Map<String, dynamic> vehicleJson({String id = 'v1', String plate = 'ABC 123', bo
 Map<String, dynamic> shiftJson({
   String id = 's1',
   int crowd = 0,
-  int passengers = 0,
   String vehicleId = 'v1',
   double distanceKm = 0,
 }) =>
@@ -26,7 +25,6 @@ Map<String, dynamic> shiftJson({
       'vehicle_id': vehicleId,
       'started_at': DateTime.now().toUtc().subtract(const Duration(minutes: 5)).toIso8601String(),
       'crowd_percent': crowd,
-      'passengers': passengers,
       'distance_km': distanceKm,
     };
 
@@ -35,6 +33,7 @@ Map<String, dynamic> dashboardJson({
   Map<String, dynamic>? shift,
   String? dutyStatus,
   Map<String, dynamic>? recentRoute,
+  String? operatorPhone,
 }) =>
     {
       'name': 'Juan Dela Cruz',
@@ -43,7 +42,7 @@ Map<String, dynamic> dashboardJson({
       'duty_status': dutyStatus ?? (shift == null ? 'unavailable' : 'on_route'),
       'vehicles': vehicles ?? [vehicleJson()],
       'shift': shift,
-      'operator': {'company_name': 'Cebu Transit Co', 'owner_name': 'John'},
+      'operator': {'company_name': 'Cebu Transit Co', 'owner_name': 'John', 'phone': operatorPhone},
       'recent_route': recentRoute,
     };
 

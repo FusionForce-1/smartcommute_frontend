@@ -93,19 +93,21 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Register commuter
-  Future<void> registerCommuter({
-    required String fullName,
+  Future<RegisterResult> registerCommuter({
+    required String firstName,
+    required String lastName,
     required String email,
     required String password,
   }) async {
     _isLoading = true;
     notifyListeners();
     try {
-      await _apiService.register(
+      return await _apiService.register(
         UserCreate(
           email: email.trim(),
           password: password,
-          name: fullName.trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
           acceptedTerms: true,
         ),
       );
@@ -114,6 +116,12 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Verify email code
+  Future<void> verifyEmail(String email, String otp) => _apiService.verifyEmail(email, otp);
+
+  /// Resend verify code
+  Future<String> resendVerifyEmail(String email) => _apiService.resendVerifyEmail(email);
 
   /// Send password reset OTP
   Future<void> sendPasswordResetOtp(String email) async {

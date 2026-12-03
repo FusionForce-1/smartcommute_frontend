@@ -13,6 +13,16 @@ const RevenueReport = (() => {
   // Revenue report peso
   const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   // Peso short
+  // Hours minutes label
+  const hoursLabel = (seconds) => {
+    if (seconds == null) return '—';
+    const minutes = Math.floor(seconds / 60);
+    return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  };
+  // Shift time label
+  const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // Shift option label
+  const shiftLabel = (s) => `${s.plate_number} ${clock(s.started_at)}–${s.ended_at ? clock(s.ended_at) : 'now'}`;
   const pesoShort = (n) => {
     if (n >= 1e6) return `₱${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
     if (n >= 1e3) return `₱${(n / 1e3).toFixed(1).replace(/\.0$/, '')}k`;
@@ -224,7 +234,7 @@ const RevenueReport = (() => {
     function renderSummary() {
       const s = summary;
       const { start, end } = s;
-      chartSub.textContent = `${dayLabel(start, { month: 'short', day: 'numeric', year: 'numeric' })} – ${dayLabel(end, { month: 'short', day: 'numeric', year: 'numeric' })} · ${peso(s.total)} total · ${peso(s.average_per_day)} per day on average${s.remittances ? ` · ${peso(s.average_per_remittance)} per vehicle-day` : ''}`;
+      chartSub.textContent = `${dayLabel(start, { month: 'short', day: 'numeric', year: 'numeric' })} – ${dayLabel(end, { month: 'short', day: 'numeric', year: 'numeric' })} · ${peso(s.total)} total · ${hoursLabel(s.duration_seconds || 0)} of shifts · ${peso(s.average_per_day)} per day on average${s.remittances ? ` · ${peso(s.average_per_remittance)} per vehicle-day` : ''}`;
       if (!s.remittances) {
         chartEl.innerHTML = AdminUi.stateMessage('No remittances recorded in this period. Click Record Remittance to add one.');
       } else {
@@ -250,8 +260,8 @@ const RevenueReport = (() => {
               <td class="data-table__name">${esc(r.plate_number)}</td>
               <td>${esc(r.route_code || '—')}</td>
               <td>${esc(r.driver_name || '—')}</td>
-              <td>${r.trips ?? '—'}</td>
-              <td>${r.passengers ?? '—'}</td>
+              <td style="white-space:nowrap;" title="${esc((r.shift_breakdown || []).map((b) => `${shiftLabel(b)}: ${hoursLabel(b.duration_seconds)}`).join(', '))}">${esc(hoursLabel(r.duration_seconds))}</td>
+              <td title="${r.trip_source === 'shifts' ? 'From the driver\'s shifts' : ''}">${r.trips ?? '—'}</td>
               <td style="font-weight:600;white-space:nowrap;">${esc(peso(r.amount))}</td>
               <td style="max-width:220px;">${esc(r.notes || '')}</td>
               <td>
@@ -265,7 +275,7 @@ const RevenueReport = (() => {
       logEl.innerHTML = `
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Date</th><th>Vehicle</th><th>Route</th><th>Driver</th><th>Trips</th><th>Passengers</th><th>Amount</th><th>Notes</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Date</th><th>Vehicle</th><th>Route</th><th>Driver</th><th>Hours</th><th>Trips</th><th>Amount</th><th>Notes</th><th>Actions</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>`;
@@ -310,15 +320,14 @@ const RevenueReport = (() => {
           <label for="rm-amount">Amount Remitted (₱)</label>
           <input id="rm-amount" type="number" min="0.01" step="0.01" value="${r.amount ?? ''}" placeholder="e.g. 1850" />
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-          <div class="form-field">
-            <label for="rm-trips">Trips (optional)</label>
-            <input id="rm-trips" type="number" min="0" step="1" value="${r.trips ?? ''}" />
-          </div>
-          <div class="form-field">
-            <label for="rm-passengers">Passengers (optional)</label>
-            <input id="rm-passengers" type="number" min="0" step="1" value="${r.passengers ?? ''}" />
-          </div>
+        <div class="form-field">
+          <label for="rm-shift">Trips (from the driver's shifts)</label>
+          <select id="rm-shift" disabled><option value="">Pick a driver and date</option></select>
+          <p class="op-card__sub" id="rm-trips-note" style="margin:4px 0 0;">${r.trips != null ? `Currently ${esc(r.trips)} trip(s). ` : ''}Trips fill in from the driver's shifts.</p>
+        </div>
+        <div class="form-field">
+          <label>Hours (from the shifts)</label>
+          <div class="op-card__sub" id="rm-duration" aria-live="polite" style="margin:0;">${r.duration_seconds != null ? `Currently ${esc(hoursLabel(r.duration_seconds))}.` : 'Worked out from the shift start and end times.'}</div>
         </div>
         <div class="form-field">
           <label for="rm-notes">Notes (optional)</label>
@@ -326,22 +335,88 @@ const RevenueReport = (() => {
         </div>`;
     }
 
+
+    // Shift can be remitted
+    const usable = (s) => !s.remitted && !s.open;
+
+    // Render duration line
+    function renderDuration(m, shifts) {
+      const el = m.querySelector('#rm-duration');
+      const picked = m.querySelector('#rm-shift').value;
+      const chosen = shifts.filter((s) => usable(s) && (!picked || s.id === picked));
+      if (!chosen.length) {
+        el.textContent = 'No unremitted shift time to show.';
+        return;
+      }
+      const total = chosen.reduce((n, s) => n + (s.duration_seconds || 0), 0);
+      el.innerHTML = [
+        ...chosen.map((s) => `${esc(shiftLabel(s))}: ${esc(hoursLabel(s.duration_seconds))}`),
+        `<strong>Total: ${esc(hoursLabel(total))}</strong>`,
+      ].join('<br>');
+    }
+
+    // Load driver trips
+    async function loadTrips(m, vehicleId, picked = [], remittanceId = null) {
+      const select = m.querySelector('#rm-shift');
+      const note = m.querySelector('#rm-trips-note');
+      const driverId = m.querySelector('#rm-driver').value;
+      const day = m.querySelector('#rm-date').value;
+      select.disabled = true;
+      select.onchange = null;
+      if (!driverId || !day) {
+        select.innerHTML = '<option value="">Pick a driver and date</option>';
+        note.textContent = 'No driver recorded, so trips are left blank.';
+        m.querySelector('#rm-duration').textContent = 'No driver recorded, so no shift time.';
+        return;
+      }
+      note.textContent = "Loading the driver's shifts…";
+      try {
+        const data = await OperatorApi.driverTrips({ driverId, date: day, vehicleId, remittanceId });
+        if (m.querySelector('#rm-driver').value !== driverId || m.querySelector('#rm-date').value !== day) return;
+        const open = data.shifts.filter(usable);
+        select.innerHTML = [
+          `<option value="">All unremitted shifts — ${data.trips} trip(s), ${hoursLabel(data.duration_seconds)}</option>`,
+          ...data.shifts.map((s) => {
+            const tag = s.remitted ? ' — Remitted' : s.open ? ' — still on shift' : '';
+            const off = usable(s) ? '' : ' disabled class="is-remitted" style="color:var(--op-muted)"';
+            return `<option value="${esc(s.id)}"${off}>${esc(shiftLabel(s))} — ${s.trips} trip(s), ${esc(hoursLabel(s.duration_seconds))}${tag}</option>`;
+          }),
+        ].join('');
+        if (picked.length === 1 && open.some((s) => s.id === picked[0])) select.value = picked[0];
+        select.disabled = !open.length;
+        select.onchange = () => renderDuration(m, data.shifts);
+        renderDuration(m, data.shifts);
+        note.textContent = open.length
+          ? `${open.length} unremitted shift(s) for ${data.driver_name}. Each shift's trips can be remitted once.`
+          : data.shifts.length
+            ? `Every shift of ${data.driver_name} on this vehicle that day is already remitted or still running.`
+            : `${data.driver_name} had no shifts on this vehicle that day.`;
+      } catch (err) {
+        note.textContent = err.message || "Could not load the driver's shifts.";
+      }
+    }
+
+    // Wire trips picker
+    function wireTrips(m, vehicleId, picked = [], remittanceId = null) {
+      const vehicle = () => (typeof vehicleId === 'function' ? vehicleId() : vehicleId);
+      ['#rm-driver', '#rm-date', '#rm-vehicle'].forEach((id) => m.querySelector(id)?.addEventListener('change', () => loadTrips(m, vehicle(), [], remittanceId)));
+      loadTrips(m, vehicle(), picked, remittanceId);
+    }
+
+    // Picked shift IDs
+    function tripFields(m) {
+      if (!m.querySelector('#rm-driver').value) return { trips: null };
+      const shift = m.querySelector('#rm-shift').value;
+      return { shift_ids: shift ? [shift] : [] };
+    }
+
     // Read numbers
     function readNumbers(m) {
       const amount = Number(m.querySelector('#rm-amount').value);
       if (!(amount > 0)) throw new Error('Enter the amount remitted.');
-      // Optional int
-      const optionalInt = (id) => {
-        const raw = m.querySelector(id).value.trim();
-        if (!raw) return null;
-        const n = Number(raw);
-        if (!Number.isInteger(n) || n < 0) throw new Error('Trips and passengers must be whole numbers.');
-        return n;
-      };
       return {
         amount,
-        trips: optionalInt('#rm-trips'),
-        passengers: optionalInt('#rm-passengers'),
+        ...tripFields(m),
         notes: m.querySelector('#rm-notes').value.trim() || null,
       };
     }
@@ -404,12 +479,13 @@ const RevenueReport = (() => {
         const vehicle = fleet.find((v) => v.vehicle_id === e.target.value);
         modal.querySelector('#rm-driver').value = vehicle?.driver_id || '';
       });
+      wireTrips(modal, () => modal.querySelector('#rm-vehicle').value);
       modal.querySelector('#rm-amount').focus();
     }
 
     // Open edit
     function openEdit(r) {
-      AdminModal.open({
+      const modal = AdminModal.open({
         title: `Edit Remittance — ${r.plate_number}`,
         size: 'sm',
         body: `
@@ -445,6 +521,7 @@ const RevenueReport = (() => {
           },
         ],
       });
+      wireTrips(modal, r.vehicle_id, r.shift_ids || [], r.id);
     }
 
     // Confirm delete
@@ -466,8 +543,11 @@ const RevenueReport = (() => {
       // Revenue report cell
       const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const lines = [
-        ['Date', 'Vehicle', 'Route', 'Driver', 'Trips', 'Passengers', 'Amount (PHP)', 'Notes'].map(cell).join(','),
-        ...log.map((r) => [r.date, r.plate_number, r.route_code, r.driver_name, r.trips, r.passengers, r.amount.toFixed(2), r.notes]
+        ['Date', 'Vehicle', 'Route', 'Driver', 'Duration', 'Shift times', 'Trips', 'Amount (PHP)', 'Notes'].map(cell).join(','),
+        ...log.map((r) => [r.date, r.plate_number, r.route_code, r.driver_name,
+          r.duration_seconds == null ? '' : hoursLabel(r.duration_seconds),
+          (r.shift_breakdown || []).map((b) => `${shiftLabel(b)} (${hoursLabel(b.duration_seconds)})`).join('; '),
+          r.trips, r.amount.toFixed(2), r.notes]
           .map(cell).join(',')),
       ];
       const { start, end } = rangeFor(range, custom);

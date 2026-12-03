@@ -55,7 +55,7 @@ void main() {
 
     expect(card, findsOneWidget);
     expect(find.text('01K → 13C'), findsOneWidget);
-    expect(find.text('Board at Your location → Alight at IT Park'), findsOneWidget);
+    expect(find.text('Board at Your location → Get off at IT Park'), findsOneWidget);
     expect(find.text('₱28.00 · 25 min · 1 transfer'), findsOneWidget);
     expect(tester.widget<LiveMap>(find.byType(LiveMap)).trip!.markers, isNotEmpty);
   });

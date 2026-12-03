@@ -6,6 +6,7 @@ import '../../models/driver_report.dart';
 import '../../providers/driver_provider.dart';
 import '../../utils/shift_time.dart';
 import '../../utils/time_ago.dart';
+import '../../widgets/driver/call_operator_button.dart';
 import '../../widgets/driver/report_sheet.dart';
 
 /// Driver reports tab
@@ -94,6 +95,8 @@ class DriverReportsTab extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.xs),
+          CallOperatorButton(operator: driver.operator),
           const SizedBox(height: AppSpacing.md),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

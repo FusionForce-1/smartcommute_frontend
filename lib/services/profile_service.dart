@@ -19,9 +19,9 @@ class ProfileService {
     return CommuterProfile.fromJson(response.data as Map<String, dynamic>);
   }
 
-  /// Update name
-  Future<CommuterProfile> updateName(String name) async {
-    final response = await _dio.patch('/users/me', data: {'name': name});
+  /// Update name parts
+  Future<CommuterProfile> updateName(String firstName, String lastName) async {
+    final response = await _dio.patch('/users/me', data: {'first_name': firstName, 'last_name': lastName});
     return CommuterProfile.fromJson(response.data as Map<String, dynamic>);
   }
 

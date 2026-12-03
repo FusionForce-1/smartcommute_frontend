@@ -11,6 +11,7 @@ const OperatorApp = (() => {
     { route: 'drivers', label: 'Drivers', icon: 'navDrivers' },
     { route: 'driver-reports', label: 'Driver Reports', icon: 'navDriverReports', badgeId: 'op-reports-badge' },
     { route: 'announcements', label: 'Announcements', icon: 'navAnnouncements' },
+    { route: 'operator-inbox', label: 'Operator Inbox', icon: 'navAnnouncements', badgeId: 'op-inbox-badge' },
     { route: 'reports', label: 'Reports', icon: 'navOperatorReports' },
     { route: 'profile', label: 'Profile', icon: 'navProfile' },
     { route: 'settings', label: 'Settings', icon: 'navSettings' },
@@ -23,7 +24,8 @@ const OperatorApp = (() => {
     ['Vehicles', 'Register vehicles, assign them to routes and drivers, and manage their GPS trackers.'],
     ['Drivers', 'Add a driver by scanning both sides of their license, then hand them the app login shown once after saving. You also start and end each shift here; the driver app follows.'],
     ['Driver Reports', 'Emergencies, breakdowns, delays and other reports your drivers send from the app, with the vehicle, route and location when they are on shift. The red badge counts unread ones; new reports pop up on any page within 30 seconds.'],
-    ['Announcements', 'Send service alerts, schedule changes and promotions to the commuters who ride your routes.'],
+    ['Announcements', 'Send service alerts, schedule changes and promotions to the commuters who ride your routes. Pick a date and time to schedule one for later; you can edit or cancel it until it goes out.'],
+    ['Operator Inbox', 'Send an announcement to all or some verified operators (for example, a route problem), and read the ones they send you.'],
     ['Reports', 'Fleet and service figures, and revenue from the daily remittances you record for each vehicle.'],
     ['Subscription (top-right button)', 'Your first 3 months are free. After that the plan is ₱1,000 a year, paid with PayPal, for unlimited vehicles.'],
     ['Profile & Settings', 'Update your company details, change your password, choose whether to get emails, and turn two-factor authentication on or off.'],
@@ -133,8 +135,11 @@ const OperatorApp = (() => {
       if (!profile.is_verified) {
         notice.textContent =
           'Your operator account is waiting for admin verification. ' +
-          'Fleet, route and announcement tools unlock once an admin approves it.';
+          'Fleet, route and announcement tools unlock once an admin approves it.' +
+          (profile.franchise_proof ? '' : ' Upload your franchise proof on the Profile page so an admin can verify you.');
         notice.hidden = false;
+      } else {
+        OperatorInboxBadge.refresh();
       }
     } catch (err) {
       if (err.statusCode === 404) {

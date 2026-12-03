@@ -34,10 +34,14 @@ class CommuterProfile {
     required this.role,
     required this.stats,
     this.email,
+    this.firstName = '',
+    this.lastName = '',
   });
 
   final String id;
   final String name;
+  final String firstName;
+  final String lastName;
   final String? email;
   final String role;
   final ProfileStats stats;
@@ -49,22 +53,43 @@ class CommuterProfile {
   }
 
   /// Parse from JSON
-  factory CommuterProfile.fromJson(Map<String, dynamic> json) => CommuterProfile(
+  factory CommuterProfile.fromJson(Map<String, dynamic> json) {
+    final name = json['name'] as String;
+    final split = splitFullName(name);
+    final first = json['first_name'] as String? ?? '';
+    final last = json['last_name'] as String? ?? '';
+    final hasParts = first.isNotEmpty || last.isNotEmpty;
+    return CommuterProfile(
         id: json['id'] as String,
-        name: json['name'] as String,
+        name: name,
+        firstName: hasParts ? first : split.$1,
+        lastName: hasParts ? last : split.$2,
         email: json['email'] as String?,
         role: json['role'] as String,
         stats: ProfileStats.fromJson(json['stats'] as Map<String, dynamic>? ?? const {}),
       );
+  }
 
   /// Copy with changes
   CommuterProfile copyWith({String? name, ProfileStats? stats}) => CommuterProfile(
         id: id,
         name: name ?? this.name,
+        firstName: firstName,
+        lastName: lastName,
         email: email,
         role: role,
         stats: stats ?? this.stats,
       );
+}
+
+/// Split on last space
+(String, String) splitFullName(String name) {
+  final clean = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
+  final comma = clean.indexOf(',');
+  if (comma >= 0) return (clean.substring(comma + 1).trim(), clean.substring(0, comma).trim());
+  final space = clean.lastIndexOf(' ');
+  if (space < 0) return (clean, '');
+  return (clean.substring(0, space), clean.substring(space + 1));
 }
 
 /// Saved route

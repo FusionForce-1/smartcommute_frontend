@@ -97,7 +97,7 @@ class _LegRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Board at ${leg.boardLabel} → Alight at ${leg.alightLabel}',
+            'Board at ${leg.boardLabel} → Get off at ${leg.alightLabel}',
           ),
           Text('${leg.etaMin} min'),
         ],

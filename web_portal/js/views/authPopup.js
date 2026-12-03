@@ -202,6 +202,85 @@ const AuthPopup = (() => {
     document.getElementById('signin-code-cancel').addEventListener('click', () => AuthModal.close());
   }
 
+  // Verify email content
+  function verifyEmailContent(sentTo, notice) {
+    return `
+      ${Components.popupIcon('otpEnvelope')}
+      <h1 class="auth-card__title" style="font-size:28px;">Verify Your Email</h1>
+      <p class="auth-card__subtitle">Enter the 6-digit code we sent to <strong>${escapeHtml(sentTo)}</strong> to finish creating your account.</p>
+      ${notice ? `<p class="auth-card__subtitle" id="verify-email-notice">${escapeHtml(notice)}</p>` : '<p class="auth-card__subtitle" id="verify-email-notice" hidden></p>'}
+
+      <form id="verify-email-form" novalidate style="text-align:left;">
+        ${Components.field({ id: 'verify-email-code', label: 'Verification Code', type: 'text', placeholder: 'Enter 6 - digit code' })}
+
+        ${Components.errorBanner({ id: 'verify-email-error', message: 'Incorrect or expired code. Try again.' })}
+
+        <div class="btn-stack mt-sm">
+          ${Components.button({ id: 'verify-email-submit', label: 'Verify Email', variant: 'primary', type: 'submit' })}
+          ${Components.button({ id: 'verify-email-resend', label: 'Resend code', variant: 'outline', type: 'button' })}
+        </div>
+      </form>`;
+  }
+
+  // Init verify email
+  function initVerifyEmail({ email, onVerified }) {
+    // Show verify error
+    const showVerifyError = (message) => {
+      const banner = document.querySelector('#verify-email-error .error-banner__text');
+      if (banner) banner.textContent = message;
+      showError('verify-email-error');
+    };
+    // Show verify notice
+    const showNotice = (message) => {
+      const el = document.getElementById('verify-email-notice');
+      if (!el) return;
+      el.textContent = message;
+      el.hidden = false;
+    };
+
+    document.getElementById('verify-email-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const otp = document.getElementById('verify-email-code').value.trim();
+      if (!/^\d{6}$/.test(otp)) {
+        showVerifyError('Enter the 6-digit code from your email.');
+        return;
+      }
+      hideError('verify-email-error');
+      const submit = document.getElementById('verify-email-submit');
+      submit.disabled = true;
+      try {
+        await AuthModule.verifyEmail(email, otp);
+        AuthModal.close();
+        if (onVerified) onVerified();
+      } catch (err) {
+        showVerifyError(err.message || 'Incorrect or expired code. Try again.');
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    document.getElementById('verify-email-resend').addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      button.disabled = true;
+      hideError('verify-email-error');
+      try {
+        const result = await AuthModule.resendVerifyEmail(email);
+        showNotice(result?.message || 'A new code is on its way.');
+      } catch (err) {
+        showVerifyError(err.message || "We couldn't send a new code. Try again later.");
+      } finally {
+        setTimeout(() => { button.disabled = false; }, 60000);
+      }
+    });
+  }
+
+  // Open verify email
+  function openVerifyEmail(opts) {
+    AuthModal.setContent(verifyEmailContent(opts.sentTo || opts.email, opts.notice), {
+      onMount: () => initVerifyEmail(opts),
+    });
+  }
+
   // Open sign in code
   function openSignInCode(opts) {
     AuthModal.setContent(signInCodeContent(opts.sentTo || opts.email), {
@@ -224,5 +303,5 @@ const AuthPopup = (() => {
     AuthModal.setContent(setNewPasswordContent(), { onMount: () => initSetNewPassword(email, otp) });
   }
 
-  return { openForgotPassword, openVerifyOtp, openSetNewPassword, openSignInCode };
+  return { openForgotPassword, openVerifyOtp, openSetNewPassword, openSignInCode, openVerifyEmail };
 })();

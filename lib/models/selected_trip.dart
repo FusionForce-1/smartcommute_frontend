@@ -20,7 +20,7 @@ class SelectedTrip {
   final Map<String, TransportRoute> routesById;
 
   String get boardToAlight =>
-      'Board at ${option.legs.first.boardLabel} → Alight at ${option.legs.last.alightLabel}';
+      'Board at ${option.legs.first.boardLabel} → Get off at ${option.legs.last.alightLabel}';
 }
 
 typedef TripSelected = void Function(SelectedTrip trip);

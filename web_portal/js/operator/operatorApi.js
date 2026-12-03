@@ -5,6 +5,16 @@ const OperatorApi = {
   // Update profile request
   updateProfile: ({ company_name, franchise_number, contact_number }) =>
     ApiClient.patch('/operators/me', { company_name, franchise_number, contact_number }),
+  // Update owner name
+  updateName: ({ first_name, last_name }) => ApiClient.patch('/users/me', { first_name, last_name }),
+  // Franchise proof file
+  franchiseProof: () => ApiClient.blob('/operators/me/franchise-proof'),
+  // Upload franchise proof
+  uploadFranchiseProof: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return ApiClient.upload('/operators/me/franchise-proof', form);
+  },
   // Settings request
   settings: () => ApiClient.get('/users/me/settings'),
   // Update settings request
@@ -128,17 +138,36 @@ const OperatorApi = {
   // Sent notices request
   sentNotices: ({ limit = 50 } = {}) => ApiClient.get('/notices/sent', { limit }),
   // Send notice request
-  sendNotice: ({ category, severity, title, message, route_id, client_request_id }) =>
+  sendNotice: ({ category, severity, title, message, route_id, client_request_id, publish_at }) =>
     ApiClient.post('/notices', {
       category,
       ...(category === 'service_alert' ? { severity } : {}),
       title,
       message,
       ...(route_id ? { route_id } : {}),
+      ...(publish_at ? { publish_at } : {}),
       client_request_id,
     }),
+  // Edit scheduled notice
+  editNotice: (id, changes) => ApiClient.patch(`/notices/${id}`, changes),
   // Withdraw notice request
   withdrawNotice: (id) => ApiClient.delete(`/notices/${id}`),
+
+  // Operator recipients request
+  operatorRecipients: () => ApiClient.get('/operator-messages/recipients'),
+  // Send operator announcement
+  sendOperatorMessage: ({ title, message, recipient_ids }) =>
+    ApiClient.post('/operator-messages', { title, message, ...(recipient_ids?.length ? { recipient_ids } : {}) }),
+  // Sent operator announcements
+  sentOperatorMessages: ({ limit = 50 } = {}) => ApiClient.get('/operator-messages/sent', { limit }),
+  // Operator inbox request
+  operatorInbox: ({ limit = 50 } = {}) => ApiClient.get('/operator-messages/inbox', { limit }),
+  // Operator inbox unread
+  operatorInboxUnread: () => ApiClient.get('/operator-messages/inbox/unread-count'),
+  // Mark operator message read
+  markOperatorMessageRead: (id) => ApiClient.patch(`/operator-messages/inbox/${id}/read`),
+  // Mark all operator read
+  markAllOperatorMessagesRead: () => ApiClient.post('/operator-messages/inbox/read-all'),
 
   // Driver reports request
   driverReports: ({ unreadOnly, category, since, until, skip, limit } = {}) => ApiClient.get('/driver-reports/inbox', {
@@ -160,6 +189,9 @@ const OperatorApi = {
   recordRemittance: (body) => ApiClient.post('/revenue/remittances', body),
   // Update remittance request
   updateRemittance: (id, changes) => ApiClient.patch(`/revenue/remittances/${id}`, changes),
+  // Driver day trips
+  driverTrips: ({ driverId, date, vehicleId, remittanceId }) =>
+    ApiClient.get('/revenue/driver-trips', { driver_id: driverId, date, vehicle_id: vehicleId, remittance_id: remittanceId }),
   // Delete remittance request
   deleteRemittance: (id) => ApiClient.delete(`/revenue/remittances/${id}`),
 

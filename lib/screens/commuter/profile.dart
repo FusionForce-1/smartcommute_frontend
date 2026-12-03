@@ -68,7 +68,7 @@ class ProfileTab extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          ProfileHeader(profile: data, onEditName: () => _editName(context, data.name)),
+          ProfileHeader(profile: data, onEditName: () => _editName(context, data)),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Column(
@@ -153,14 +153,17 @@ class ProfileTab extends StatelessWidget {
   }
 
   /// Edit name
-  Future<void> _editName(BuildContext context, String current) async {
+  Future<void> _editName(BuildContext context, CommuterProfile current) async {
     final profile = context.read<ProfileProvider>();
-    final name = await showDialog<String>(
+    final parts = await showDialog<(String, String)>(
       context: context,
-      builder: (_) => _EditNameDialog(initial: current),
+      builder: (_) => _EditNameDialog(firstName: current.firstName, lastName: current.lastName),
     );
-    if (name == null || name.trim().isEmpty || name.trim() == current || !context.mounted) return;
-    await _report(context, profile.rename(name));
+    if (parts == null || !context.mounted) return;
+    final (first, last) = (parts.$1.trim(), parts.$2.trim());
+    if (first.isEmpty || last.isEmpty) return;
+    if (first == current.firstName && last == current.lastName) return;
+    await _report(context, profile.rename(first, last));
   }
 
   /// Write review
@@ -339,9 +342,10 @@ class _SectionTitle extends StatelessWidget {
 /// Edit name dialog
 class _EditNameDialog extends StatefulWidget {
   /// Create edit name dialog
-  const _EditNameDialog({required this.initial});
+  const _EditNameDialog({required this.firstName, required this.lastName});
 
-  final String initial;
+  final String firstName;
+  final String lastName;
 
   /// Create widget state
   @override
@@ -350,31 +354,49 @@ class _EditNameDialog extends StatefulWidget {
 
 /// Edit name dialog state
 class _EditNameDialogState extends State<_EditNameDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
+  late final _first = TextEditingController(text: widget.firstName);
+  late final _last = TextEditingController(text: widget.lastName);
 
   /// Clean up resources
   @override
   void dispose() {
-    _controller.dispose();
+    _first.dispose();
+    _last.dispose();
     super.dispose();
   }
+
+  /// Close with parts
+  void _save() => Navigator.pop(context, (_first.text, _last.text));
 
   /// Build the widget
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Edit name'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: 60,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(hintText: 'Your name'),
-        onSubmitted: (value) => Navigator.pop(context, value),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('editFirstName'),
+            controller: _first,
+            autofocus: true,
+            maxLength: 50,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'First name'),
+          ),
+          TextField(
+            key: const Key('editLastName'),
+            controller: _last,
+            maxLength: 50,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Last name'),
+            onSubmitted: (_) => _save(),
+          ),
+        ],
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(context, _controller.text), child: const Text('Save')),
+        TextButton(onPressed: _save, child: const Text('Save')),
       ],
     );
   }

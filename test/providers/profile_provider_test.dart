@@ -57,14 +57,24 @@ void main() {
   });
 
   test('rename updates the profile', () async {
-    final renamed = {...profileJson(), 'name': 'Juan D. Cruz'};
+    final renamed = {...profileJson(), 'name': 'Juan D. Cruz', 'first_name': 'Juan D.', 'last_name': 'Cruz'};
     final profile = buildProvider(fakeBackend(loaded({'PATCH /users/me': renamed})));
     await profile.load();
 
-    final error = await profile.rename(' Juan D. Cruz ');
+    final error = await profile.rename(' Juan D. ', ' Cruz ');
 
     expect(error, isNull);
     expect(profile.profile!.name, 'Juan D. Cruz');
+    expect(profile.profile!.firstName, 'Juan D.');
+    expect(profile.profile!.lastName, 'Cruz');
+  });
+
+  test('an old profile without name parts is split on the last space', () async {
+    final profile = buildProvider(fakeBackend(loaded()));
+    await profile.load();
+
+    expect(profile.profile!.firstName, 'Juan Dela');
+    expect(profile.profile!.lastName, 'Cruz');
   });
 
   test('addSavedRoute puts the new route first and bumps the count', () async {

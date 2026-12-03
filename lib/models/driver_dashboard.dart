@@ -51,7 +51,6 @@ class DriverShift {
     required this.vehicleId,
     required this.startedAt,
     this.crowdPercent = 0,
-    this.passengers = 0,
     this.distanceKm = 0,
   });
 
@@ -59,17 +58,15 @@ class DriverShift {
   final String vehicleId;
   final DateTime startedAt;
   final int crowdPercent;
-  final int passengers;
 
   final double distanceKm;
 
   /// Copy with changes
-  DriverShift copyWith({int? crowdPercent, int? passengers}) => DriverShift(
+  DriverShift copyWith({int? crowdPercent}) => DriverShift(
         id: id,
         vehicleId: vehicleId,
         startedAt: startedAt,
         crowdPercent: crowdPercent ?? this.crowdPercent,
-        passengers: passengers ?? this.passengers,
         distanceKm: distanceKm,
       );
 
@@ -79,7 +76,6 @@ class DriverShift {
         vehicleId: json['vehicle_id'] as String,
         startedAt: parseServerTime(json['started_at'])!,
         crowdPercent: (json['crowd_percent'] as num?)?.toInt() ?? 0,
-        passengers: (json['passengers'] as num?)?.toInt() ?? 0,
         distanceKm: (json['distance_km'] as num?)?.toDouble() ?? 0,
       );
 }
@@ -104,15 +100,19 @@ enum RouteStatus {
 /// Driver operator
 class DriverOperator {
   /// Create driver operator
-  const DriverOperator({this.companyName, this.ownerName});
+  const DriverOperator({this.companyName, this.ownerName, this.phone});
 
   final String? companyName;
   final String? ownerName;
+  final String? phone;
+
+  bool get hasPhone => (phone ?? '').trim().isNotEmpty;
 
   /// Parse from JSON
   factory DriverOperator.fromJson(Map<String, dynamic> json) => DriverOperator(
         companyName: json['company_name'] as String?,
         ownerName: json['owner_name'] as String?,
+        phone: json['phone'] as String?,
       );
 }
 

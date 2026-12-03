@@ -18,6 +18,32 @@ class TwoFactorRequired implements Exception {
   String toString() => 'Two-factor code required for $maskedEmail';
 }
 
+/// Email not verified
+class EmailVerificationRequired implements Exception {
+  /// Create verification required
+  const EmailVerificationRequired({required this.email, required this.maskedEmail, this.message});
+
+  final String email;
+
+  final String maskedEmail;
+
+  final String? message;
+
+  /// Readable text form
+  @override
+  String toString() => message ?? 'Verify your email first.';
+}
+
+/// Register result info
+class RegisterResult {
+  /// Create register result
+  const RegisterResult({required this.emailSent, required this.message});
+
+  final bool emailSent;
+
+  final String message;
+}
+
 const String rememberMeKey = 'remember_me';
 
 /// API service
@@ -36,11 +62,36 @@ class ApiService {
   /// Login data
   Future<TokenResponse> login(String email, String password, {bool rememberMe = false}) async {
     _rememberMe = rememberMe;
-    final response = await _dio.post('/auth/login', data: {
-      'email': email.trim(),
-      'password': password,
-    });
+    final Response response;
+    try {
+      response = await _dio.post('/auth/login', data: {
+        'email': email.trim(),
+        'password': password,
+      });
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      if (e.response?.statusCode == 403 && data is Map && data['email_verification_required'] == true) {
+        throw EmailVerificationRequired(
+          email: data['email'] as String? ?? email.trim(),
+          maskedEmail: data['masked_email'] as String? ?? email.trim(),
+          message: data['detail'] as String?,
+        );
+      }
+      rethrow;
+    }
     return _tokensOrChallenge(response, email.trim());
+  }
+
+  /// Verify email code
+  Future<void> verifyEmail(String email, String otp) async {
+    await _dio.post('/auth/verify-email', data: {'email': email.trim(), 'otp': otp});
+  }
+
+  /// Resend verify code
+  Future<String> resendVerifyEmail(String email) async {
+    final response = await _dio.post('/auth/verify-email/resend', data: {'email': email.trim()});
+    final data = response.data;
+    return data is Map && data['message'] is String ? data['message'] as String : 'A new code is on its way.';
   }
 
   /// Tokens or 2FA challenge
@@ -79,9 +130,13 @@ class ApiService {
   }
 
   /// Register data
-  Future<UserModel> register(UserCreate data) async {
+  Future<RegisterResult> register(UserCreate data) async {
     final response = await _dio.post('/auth/register', data: data.toJson());
-    return UserModel.fromJson(response.data);
+    final body = response.data as Map<String, dynamic>;
+    return RegisterResult(
+      emailSent: body['verification_email_sent'] as bool? ?? true,
+      message: body['message'] as String? ?? 'We sent a 6-digit code to your email.',
+    );
   }
 
   /// Continue as guest

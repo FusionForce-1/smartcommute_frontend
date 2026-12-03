@@ -66,9 +66,28 @@ const ApiClient = (() => {
         Session.clear();
         window.dispatchEvent(new CustomEvent('session:expired'));
       }
-      throw apiError(messageFrom(data, response), response.status);
+      const err = apiError(messageFrom(data, response), response.status);
+      err.data = data;
+      throw err;
     }
     return data;
+  }
+
+  // Fetch file blob
+  async function blob(path, { retry = true } = {}) {
+    const headers = Session.accessToken ? { Authorization: `Bearer ${Session.accessToken}` } : {};
+    let response;
+    try {
+      response = await fetch(`${API_BASE_URL}${path}`, { headers });
+    } catch {
+      throw apiError('Cannot reach the server. Check that the backend is running.', 0);
+    }
+    if (response.status === 401 && retry && (await refreshSession())) return blob(path, { retry: false });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw apiError(messageFrom(data, response), response.status);
+    }
+    return response.blob();
   }
 
   // Client query
@@ -80,6 +99,7 @@ const ApiClient = (() => {
   return {
     request: send,
     query,
+    blob,
     get: (path, params) => send('GET', `${path}${query(params)}`),
     // Client post
     post: (path, body) => send('POST', path, body),

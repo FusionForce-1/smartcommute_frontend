@@ -5,6 +5,7 @@ import '../../config/theme_config.dart';
 import '../../models/driver_report.dart';
 import '../../providers/driver_provider.dart';
 import '../../utils/request_id.dart';
+import 'call_operator_button.dart';
 
 /// Show report sheet
 Future<String?> showReportSheet(BuildContext context, DriverProvider driver) {
@@ -157,6 +158,10 @@ class _ReportSheetState extends State<ReportSheet> {
               border: const OutlineInputBorder(),
             ),
           ),
+          if (category == DriverReportCategory.emergency) ...[
+            CallOperatorButton(operator: widget.driver.operator),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           if (error != null) ...[
             Text(error, key: const Key('reportError'), style: const TextStyle(color: AppColors.error)),
             const SizedBox(height: AppSpacing.xs),

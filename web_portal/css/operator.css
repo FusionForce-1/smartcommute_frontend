@@ -1132,3 +1132,10 @@
   color: var(--op-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Profile hint line */
+.op-hint {
+  margin: 4px 0 8px;
+  font-size: 0.8rem;
+  color: var(--op-amber);
+}

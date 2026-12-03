@@ -18,7 +18,6 @@ class ShiftCard extends StatelessWidget {
     required this.jeepGps,
     required this.gpsError,
     required this.onRetryGps,
-    required this.onPassengerChange,
   });
 
   final DriverShift? shift;
@@ -27,7 +26,6 @@ class ShiftCard extends StatelessWidget {
 
   final String? gpsError;
   final VoidCallback onRetryGps;
-  final ValueChanged<int> onPassengerChange;
 
   /// Build the widget
   @override
@@ -106,8 +104,6 @@ class ShiftCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _GpsLine(jeepGps: jeepGps, gpsError: gpsError, onRetry: onRetryGps),
-          const SizedBox(height: 12),
-          _PassengerCounter(count: shift.passengers, onChange: onPassengerChange),
         ],
       ),
     );
@@ -207,47 +203,6 @@ class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin 
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Passenger counter widget
-class _PassengerCounter extends StatelessWidget {
-  /// Create passenger counter
-  const _PassengerCounter({required this.count, required this.onChange});
-
-  final int count;
-  final ValueChanged<int> onChange;
-
-  /// Build the widget
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Icon(Icons.people_outline, size: 22, color: AppColors.textSecondary),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            'Passengers: $count',
-            style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Undo last passenger',
-          onPressed: count > 0 ? () => onChange(-1) : null,
-          icon: const Icon(Icons.remove_circle_outline),
-          color: AppColors.textSecondary,
-        ),
-        FilledButton.icon(
-          onPressed: () => onChange(1),
-          icon: const Icon(Icons.add, size: 18),
-          label: const Text('1 Passenger'),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.shiftGreen,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-      ],
     );
   }
 }

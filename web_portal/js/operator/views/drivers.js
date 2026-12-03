@@ -588,7 +588,6 @@ OperatorRouter.register('drivers', {
         ['Vehicle', `${s.vehicle.plate_number}${s.vehicle.route_code ? ` · ${s.vehicle.route_code}` : ''}`],
         ['Time', `${clock(s.started_at)} – ${clock(s.ended_at)} (${duration})`],
         ['Trips', s.trips],
-        ['Passengers', s.passengers],
         ['Distance', `${s.distance_km} km`],
         ['Average crowd', `${s.avg_crowd_percent}% full`],
         ['GPS', gps],

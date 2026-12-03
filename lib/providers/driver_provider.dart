@@ -1,7 +1,6 @@
 // Driver provider
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -317,24 +316,6 @@ class DriverProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     } catch (e) {
-      return apiErrorMessage(e);
-    }
-  }
-
-  /// Change passengers
-  Future<String?> changePassengers(int change) async {
-    final shift = _shift;
-    if (shift == null) return noShiftMessage;
-    _shift = shift.copyWith(passengers: max(0, shift.passengers + change));
-    notifyListeners();
-    try {
-      final count = await _service.changePassengers(change);
-      _shift = _shift?.copyWith(passengers: count);
-      notifyListeners();
-      return null;
-    } catch (e) {
-      _shift = _shift?.copyWith(passengers: shift.passengers);
-      notifyListeners();
       return apiErrorMessage(e);
     }
   }

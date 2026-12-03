@@ -19,11 +19,13 @@ Router.register('register', {
                 ${Components.orDivider()}
 
                 <form id="register-form" novalidate>
-                  ${Components.field({ id: 'register-full-name', label: 'Full name', placeholder: 'Enter your fullname' })}
+                  ${Components.field({ id: 'register-first-name', label: 'First name', placeholder: 'Enter your first name' })}
+                  ${Components.field({ id: 'register-last-name', label: 'Last name', placeholder: 'Enter your last name' })}
                   ${Components.field({ id: 'register-email', label: 'Email Address', type: 'email', placeholder: 'Enter your email' })}
                   ${Components.field({ id: 'register-contact', label: 'Contact Number', type: 'tel', placeholder: 'Enter contact number' })}
                   ${Components.field({ id: 'register-company', label: 'Company Name', placeholder: 'Enter the company name' })}
                   ${Components.field({ id: 'register-franchise', label: 'Franchise Number', placeholder: 'Enter franchise number' })}
+                  ${proofField('register-proof')}
                   ${Components.field({ id: 'register-password', label: 'Password', type: 'password', placeholder: 'Enter your password', withToggle: true })}
                   ${Components.field({ id: 'register-repeat-password', label: 'Repeat Password', type: 'password', placeholder: 'Enter your repeat password', withToggle: true })}
                   ${Consent.checkbox('register-consent')}
@@ -60,7 +62,9 @@ Router.register('register', {
       e.preventDefault();
       hideError('register-error');
 
-      const name = value('register-full-name');
+      const firstName = value('register-first-name');
+      const lastName = value('register-last-name');
+      const proofFile = document.getElementById('register-proof').files[0];
       const email = value('register-email');
       const password = document.getElementById('register-password').value;
       const repeatPassword = document.getElementById('register-repeat-password').value;
@@ -70,7 +74,7 @@ Router.register('register', {
         contact_number: value('register-contact'),
       };
 
-      const problem = validateRegistration({ name, email, password, repeatPassword, profile })
+      const problem = validateRegistration({ firstName, lastName, email, password, repeatPassword, profile, proofFile })
         || (document.getElementById('register-consent').checked ? '' : Consent.MESSAGE);
       if (problem) {
         showRegisterError(problem);
@@ -80,8 +84,15 @@ Router.register('register', {
       const submit = document.getElementById('register-submit');
       submit.disabled = true;
       try {
-        await AuthModule.registerOperator({ name, email, password, profile, acceptedTerms: true });
-        Router.go('login', { registered: '1' });
+        const result = await AuthModule.registerOperator({
+          firstName, lastName, email, password, profile, proofFile, acceptedTerms: true,
+        });
+        AuthPopup.openVerifyEmail({
+          email,
+          sentTo: email,
+          notice: result?.verification_email_sent === false ? result.message : '',
+          onVerified: () => Router.go('login', { registered: '1' }),
+        });
       } catch (err) {
         showRegisterError(err.message || 'Registration failed.');
       } finally {
@@ -118,18 +129,33 @@ Router.register('register', {
   },
 });
 
+// Franchise proof field
+function proofField(id) {
+  return `
+    <div class="field-group">
+      <label class="field-group__label" for="${id}">Franchise proof (certificate, CPC or company ID)</label>
+      <div class="field-group__input-wrap">
+        <input class="field-input" id="${id}" name="${id}" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" />
+      </div>
+      <small class="field-group__hint">One photo or PDF, JPEG, PNG or PDF, up to 5 MB.</small>
+    </div>`;
+}
+
 // Validate registration
-function validateRegistration({ name, email, password, repeatPassword, profile }) {
-  if (!name || !email || !profile.contact_number || !profile.company_name || !profile.franchise_number || !password) {
-    return 'Please fill in your name, email, contact number, company name, franchise number and password.';
+function validateRegistration({ firstName, lastName, email, password, repeatPassword, profile, proofFile }) {
+  if (!firstName || !lastName || !email || !profile.contact_number || !profile.company_name || !profile.franchise_number || !password) {
+    return 'Please fill in your first and last name, email, contact number, company name, franchise number and password.';
   }
-  if (name.length < 2) return 'Full name must be at least 2 characters.';
+  const nameProblem = NameRule.problem(firstName, lastName);
+  if (nameProblem) return nameProblem;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Please enter a valid email address.';
   const contactProblem = OperatorProfileRules.contactProblem(profile.contact_number);
   if (contactProblem) return contactProblem;
   if (profile.company_name.length < 2) return 'Company name must be at least 2 characters.';
   const franchiseProblem = OperatorProfileRules.franchiseProblem(profile.franchise_number);
   if (franchiseProblem) return franchiseProblem;
+  const proofProblem = OperatorProfileRules.proofProblem(proofFile);
+  if (proofProblem) return proofProblem;
   const passwordProblem = PasswordRule.problem(password);
   if (passwordProblem) return passwordProblem;
   if (password !== repeatPassword) return 'Passwords do not match.';
@@ -159,6 +185,7 @@ const OperatorProfilePopup = {
         ${Components.field({ id: 'profile-company', label: 'Company Name', placeholder: 'Enter your company name' })}
         ${Components.field({ id: 'profile-franchise', label: 'Franchise Number', placeholder: 'Enter your franchise number' })}
         ${Components.field({ id: 'profile-contact', label: 'Contact Number', type: 'tel', placeholder: 'Enter your contact number' })}
+        ${proofField('profile-proof')}
         ${Consent.checkbox('profile-consent')}
         ${Components.errorBanner({ id: 'profile-error', message: 'Please complete all fields.' })}
         ${Components.button({ id: 'profile-submit', label: 'Register', variant: 'primary', type: 'submit' })}
@@ -199,8 +226,10 @@ const OperatorProfilePopup = {
             showProfileError('Company name must be at least 2 characters.');
             return;
           }
+          const proofFile = document.getElementById('profile-proof').files[0];
           const formatProblem = OperatorProfileRules.franchiseProblem(profile.franchise_number)
-            || OperatorProfileRules.contactProblem(profile.contact_number);
+            || OperatorProfileRules.contactProblem(profile.contact_number)
+            || OperatorProfileRules.proofProblem(proofFile);
           if (formatProblem) {
             showProfileError(formatProblem);
             return;
@@ -215,7 +244,12 @@ const OperatorProfilePopup = {
           submit.disabled = true;
           try {
             await AuthModule.acceptTerms();
-            await AuthModule.createOperatorProfile(profile);
+            try {
+              await AuthModule.createOperatorProfile(profile);
+            } catch (err) {
+              if (err.statusCode !== 409) throw err;
+            }
+            await AuthModule.uploadFranchiseProof(proofFile);
             window.location.href = 'operator/operator.html';
           } catch (err) {
             showProfileError(err.message || 'Registration failed.');

@@ -63,7 +63,8 @@ class UserModel {
 class UserCreate {
   final String email;
   final String password;
-  final String name;
+  final String firstName;
+  final String lastName;
   final String? role;
 
   final bool acceptedTerms;
@@ -72,16 +73,20 @@ class UserCreate {
   UserCreate({
     required this.email,
     required this.password,
-    required this.name,
+    required this.firstName,
+    required this.lastName,
     this.role,
     this.acceptedTerms = false,
   });
+
+  String get name => '$firstName $lastName'.trim();
 
   /// Convert to JSON
   Map<String, dynamic> toJson() => {
         'email': email,
         'password': password,
-        'name': name,
+        'first_name': firstName,
+        'last_name': lastName,
         if (role != null) 'role': role,
         'accepted_terms': acceptedTerms,
       };

@@ -55,14 +55,13 @@ void main() {
   test('a shift the operator started is shown, on its own vehicle', () async {
     final driver = buildProvider(backendWith(
       vehicles: [vehicleJson(), vehicleJson(id: 'v2', plate: 'DEF 456')],
-      shift: shiftJson(vehicleId: 'v2', crowd: 60, passengers: 4),
+      shift: shiftJson(vehicleId: 'v2', crowd: 60),
     ));
 
     await driver.load();
 
     expect(driver.vehicle!.plateNumber, 'DEF 456');
     expect(driver.crowdPercent, 60);
-    expect(driver.shift!.passengers, 4);
   });
 
   test("the phone backs up the tracker while a shift is open, and stops after", () async {
@@ -262,13 +261,12 @@ void main() {
     });
   });
 
-  test('crowd and passengers need a shift', () async {
+  test('crowd needs a shift', () async {
     final backend = backendWith();
     final driver = buildProvider(backend);
     await driver.load();
 
     expect(await driver.commitCrowd(40), DriverProvider.noShiftMessage);
-    expect(await driver.changePassengers(1), DriverProvider.noShiftMessage);
     expect(calls(backend.adapter).where((c) => c.contains('/shift/')), isEmpty);
   });
 
@@ -286,16 +284,21 @@ void main() {
     expect(failing.crowdPercent, 0);
   });
 
-  test('passenger count follows the server, and a refused tap is undone', () async {
-    final ok = buildProvider(backendWith(shift: shiftJson(), extra: {'POST /drivers/me/shift/passengers': {'passengers': 7}}));
-    await ok.load();
-    await ok.changePassengers(1);
-    expect(ok.shift!.passengers, 7);
+  test("the operator's phone number comes from the dashboard", () async {
+    final withPhone = buildProvider(Backend({
+      'GET /drivers/me': dashboardJson(operatorPhone: '09171234567'),
+      'GET /driver-reports/sent': <Map<String, dynamic>>[],
+    }));
+    await withPhone.load();
+    expect(withPhone.operator!.phone, '09171234567');
+    expect(withPhone.operator!.hasPhone, isTrue);
 
-    final failing = buildProvider(backendWith(shift: shiftJson(), extra: {'POST /drivers/me/shift/passengers': 500}));
-    await failing.load();
-    expect(await failing.changePassengers(1), 'Request failed');
-    expect(failing.shift!.passengers, 0);
+    final without = buildProvider(Backend({
+      'GET /drivers/me': dashboardJson(),
+      'GET /driver-reports/sent': <Map<String, dynamic>>[],
+    }));
+    await without.load();
+    expect(without.operator!.hasPhone, isFalse);
   });
 
   test('profile details: email, operator and most recent route', () async {

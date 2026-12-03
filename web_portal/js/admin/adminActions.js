@@ -35,8 +35,12 @@ const UserActions = (() => {
       body: `
         <form id="edit-user-form" novalidate>
           <div class="form-field">
-            <label for="edit-name">Name</label>
-            <input id="edit-name" type="text" value="${AdminUi.escapeHtml(user.name)}" required minlength="2" />
+            <label for="edit-first-name">First name</label>
+            <input id="edit-first-name" type="text" value="${AdminUi.escapeHtml(user.first_name ?? '')}" required maxlength="50" />
+          </div>
+          <div class="form-field">
+            <label for="edit-last-name">Last name</label>
+            <input id="edit-last-name" type="text" value="${AdminUi.escapeHtml(user.last_name ?? '')}" required maxlength="50" />
           </div>
           <div class="form-field">
             <label>Email</label>
@@ -67,10 +71,13 @@ const UserActions = (() => {
 
     // Save admin actions
     async function save() {
-      const name = modal.querySelector('#edit-name').value.trim();
-      if (name.length < 2) throw new Error('Name must be at least 2 characters.');
+      const firstName = modal.querySelector('#edit-first-name').value.trim();
+      const lastName = modal.querySelector('#edit-last-name').value.trim();
+      const problem = NameRule.problem(firstName, lastName);
+      if (problem) throw new Error(problem);
+      const name = `${firstName} ${lastName}`;
 
-      const changes = { name };
+      const changes = { first_name: firstName, last_name: lastName };
       if (!isSelf) {
         changes.role = roleSelect.value;
         Object.assign(changes, STATUS_TO_FIELDS[statusSelect.value]);
@@ -111,6 +118,8 @@ const UserActions = (() => {
   return { bind };
 })();
 
+const PROOF_REQUIRED = 'Upload of franchise proof is required before approval.';
+
 // Operator review
 const OperatorReview = (() => {
   const STATUS_LABELS = {
@@ -124,7 +133,8 @@ const OperatorReview = (() => {
     const status = profile.status
       || (profile.declined_at ? 'declined' : profile.verified_at ? 'verified' : 'pending');
     const rows = [
-      ['Full Name', profile.full_name],
+      ['First Name', profile.first_name],
+      ['Last Name', profile.last_name],
       ['Email Address', profile.email],
       ['Contact Number', profile.contact_number],
       ['Company Name', profile.company_name],
@@ -134,6 +144,15 @@ const OperatorReview = (() => {
     if (profile.verified_at) rows.push(['Verified At', AdminUi.formatDate(profile.verified_at)]);
     if (profile.declined_at) rows.push(['Declined At', AdminUi.formatDate(profile.declined_at)]);
 
+    const proof = profile.franchise_proof;
+    const proofRow = `
+          <div class="detail-list__row">
+            <dt>Franchise Proof</dt>
+            <dd>${proof
+              ? `${AdminUi.escapeHtml(proof.filename || 'File')} (${AdminUi.escapeHtml(proofSize(proof.size))})
+                 <button type="button" class="btn-sm btn-sm--teal" data-action="view-proof">View file</button>`
+              : '<span class="text-warning">No file uploaded yet</span>'}</dd>
+          </div>`;
     return `
       <dl class="detail-list">
         ${rows.map(([label, value]) => `
@@ -141,7 +160,29 @@ const OperatorReview = (() => {
             <dt>${label}</dt>
             <dd>${AdminUi.escapeHtml(value || '—')}</dd>
           </div>`).join('')}
+        ${proofRow}
       </dl>`;
+  }
+
+  // Proof size label
+  function proofSize(bytes) {
+    if (!bytes) return '0 KB';
+    return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+  }
+
+  // Open proof file
+  async function viewProof(profile) {
+    const tab = window.open('', '_blank');
+    try {
+      const file = await AdminApi.franchiseProof(profile.id);
+      const url = URL.createObjectURL(file);
+      if (tab) tab.location.href = url;
+      else window.location.assign(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      if (tab) tab.close();
+      AdminUi.toast(err.message || 'Could not open the franchise proof.', { error: true });
+    }
   }
 
   // Open admin actions
@@ -150,19 +191,31 @@ const OperatorReview = (() => {
     const decide = (apiCall, verb) => async () => {
       await apiCall(profile.id);
       AdminModal.close();
-      AdminUi.toast(`${profile.company_name} was ${verb}.`);
+      AdminUi.toast(`${profile.company_name} was ${verb}. An email is on its way to the operator.`);
       onDone();
     };
 
     const actions = [];
+    const needsProof = !profile.franchise_proof;
     if (profile.status !== 'verified') {
-      actions.push({ label: 'Approve', variant: 'approve', onClick: decide(AdminApi.approveOperator, 'approved') });
+      actions.push({
+        label: 'Approve',
+        variant: 'approve',
+        onClick: needsProof ? async () => { throw new Error(PROOF_REQUIRED); } : decide(AdminApi.approveOperator, 'approved'),
+      });
     }
     if (profile.status !== 'declined') {
       actions.push({ label: 'Decline', variant: 'decline', onClick: decide(AdminApi.declineOperator, 'declined') });
     }
 
-    AdminModal.open({ title: 'Operator Registration Details', body: details(profile), actions });
+    const modal = AdminModal.open({ title: 'Operator Registration Details', body: details(profile), actions });
+    modal?.querySelector?.('[data-action="view-proof"]')?.addEventListener('click', () => viewProof(profile));
+    const approveBtn = modal?.querySelector?.('.btn-lg--approve');
+    if (approveBtn && needsProof) {
+      approveBtn.disabled = true;
+      approveBtn.title = PROOF_REQUIRED;
+      approveBtn.insertAdjacentHTML('beforebegin', `<span class="text-warning" data-proof-hint>${PROOF_REQUIRED}</span>`);
+    }
   }
 
   // Bind admin actions

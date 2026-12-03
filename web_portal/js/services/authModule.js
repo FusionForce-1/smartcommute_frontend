@@ -38,17 +38,31 @@ const AuthModule = (() => {
     },
 
     // Register operator
-    registerOperator: async ({ name, email, password, profile, acceptedTerms }) => {
-      await request('POST', '/auth/register', {
-        name, email, password, role: 'operator', accepted_terms: acceptedTerms === true,
-      });
-      try {
-        const tokens = await request('POST', '/auth/login', { email, password });
-        Session.save({ ...tokens, email });
-        await createOperatorProfile(profile);
-      } finally {
-        Session.clear();
-      }
+    registerOperator: async ({ firstName, lastName, email, password, profile, proofFile, acceptedTerms }) => {
+      const form = new FormData();
+      form.append('first_name', firstName);
+      form.append('last_name', lastName);
+      form.append('email', email);
+      form.append('password', password);
+      form.append('company_name', profile.company_name);
+      form.append('franchise_number', profile.franchise_number);
+      form.append('contact_number', profile.contact_number);
+      form.append('accepted_terms', acceptedTerms === true ? 'true' : 'false');
+      form.append('franchise_proof', proofFile);
+      return request('POST', '/auth/register/operator', form);
+    },
+
+    // Verify email code
+    verifyEmail: (email, otp) => request('POST', '/auth/verify-email', { email, otp }),
+
+    // Resend verify code
+    resendVerifyEmail: (email) => request('POST', '/auth/verify-email/resend', { email }),
+
+    // Upload franchise proof
+    uploadFranchiseProof: (file) => {
+      const form = new FormData();
+      form.append('file', file);
+      return ApiClient.upload('/operators/me/franchise-proof', form);
     },
 
     // Login with Google

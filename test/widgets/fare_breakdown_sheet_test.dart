@@ -17,8 +17,8 @@ void main() {
     expect(find.text('25 min · 1 transfer'), findsOneWidget);
     expect(find.text('01K'), findsOneWidget);
     expect(find.text('13C'), findsOneWidget);
-    expect(find.text('Board at Your location → Alight at Colon'), findsOneWidget);
-    expect(find.text('Board at Colon → Alight at IT Park'), findsOneWidget);
+    expect(find.text('Board at Your location → Get off at Colon'), findsOneWidget);
+    expect(find.text('Board at Colon → Get off at IT Park'), findsOneWidget);
     expect(find.text('₱13.00'), findsOneWidget);
     expect(find.text('₱15.00'), findsOneWidget);
     expect(find.text('Estimated fare — actual fare may vary.'), findsOneWidget);
@@ -35,7 +35,7 @@ void main() {
       MaterialApp(home: Scaffold(body: FareBreakdownSheet(option: option))),
     );
 
-    expect(find.text('Board at Your location → Alight at Your destination'), findsOneWidget);
+    expect(find.text('Board at Your location → Get off at Your destination'), findsOneWidget);
   });
 
   testWidgets('showFareBreakdownSheet opens it as a bottom sheet', (tester) async {
