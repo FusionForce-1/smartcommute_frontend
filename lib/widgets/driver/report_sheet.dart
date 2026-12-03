@@ -158,10 +158,6 @@ class _ReportSheetState extends State<ReportSheet> {
               border: const OutlineInputBorder(),
             ),
           ),
-          if (category == DriverReportCategory.emergency) ...[
-            CallOperatorButton(operator: widget.driver.operator),
-            const SizedBox(height: AppSpacing.sm),
-          ],
           if (error != null) ...[
             Text(error, key: const Key('reportError'), style: const TextStyle(color: AppColors.error)),
             const SizedBox(height: AppSpacing.xs),
@@ -181,6 +177,10 @@ class _ReportSheetState extends State<ReportSheet> {
                   : Text(error == null ? 'Send' : 'Try again'),
             ),
           ),
+          if (category == DriverReportCategory.emergency) ...[
+            const SizedBox(height: AppSpacing.sm),
+            CallOperatorButton(operator: widget.driver.operator),
+          ],
         ],
       ),
     );

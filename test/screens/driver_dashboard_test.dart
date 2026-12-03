@@ -287,6 +287,7 @@ void main() {
     });
 
     await openTab(tester, 'Reports');
+    await reveal(tester, find.text('Flat tyre near Ayala'));
     expect(find.text('Breakdown'), findsOneWidget);
     expect(find.text('Flat tyre near Ayala'), findsOneWidget);
     expect(find.text('ABC 123 · J02 · location shared'), findsOneWidget);
@@ -370,7 +371,8 @@ void main() {
 
     final button = find.byKey(const Key('callOperator'));
     expect(button, findsOneWidget);
-    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('callHotline_0322666317'))).onPressed, isNotNull);
     expect(find.text('Your operator has no phone number'), findsOneWidget);
   });
 
@@ -378,8 +380,9 @@ void main() {
     await pumpDashboard(tester, {'GET /drivers/me': dashboardJson(operatorPhone: '09171234567')});
     await openTab(tester, 'Reports');
 
-    expect(tester.widget<OutlinedButton>(find.byKey(const Key('callOperator'))).onPressed, isNotNull);
-    expect(find.text('Calls Cebu Transit Co at 09171234567'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('callOperator'))).onPressed, isNotNull);
+    expect(find.text('Cebu Transit Co · 09171234567'), findsOneWidget);
+    expect(find.text('Emergency calls'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('reportToOperator')));
     await settle(tester);
