@@ -84,10 +84,13 @@ OperatorRouter.register('announcements', {
       const pad = (n) => String(n).padStart(2, '0');
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
     };
-    // Scheduled time label
-    const whenLabel = (iso) => new Date(iso).toLocaleString([], {
-      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
-    });
+    // Scheduled time label (a time without a zone is UTC)
+    const whenLabel = (iso) => {
+      const date = OperatorUi.parseDate(iso);
+      return date ? date.toLocaleString([], {
+        month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+      }) : '';
+    };
     // Read publish time
     function readPublishAt(input) {
       if (!input.value) throw new Error('Pick the date and time to publish.');
@@ -272,7 +275,7 @@ OperatorRouter.register('announcements', {
             </div>
             <div class="form-field">
               <label for="ae-publish-at">Publish on</label>
-              <input id="ae-publish-at" type="datetime-local" value="${localValue(new Date(notice.publish_at))}" min="${localValue(new Date())}" />
+              <input id="ae-publish-at" type="datetime-local" value="${localValue(OperatorUi.parseDate(notice.publish_at) || new Date())}" min="${localValue(new Date())}" />
             </div>
           </form>`,
         actions: [
